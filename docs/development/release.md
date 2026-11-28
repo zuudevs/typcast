@@ -445,6 +445,16 @@ The release job attaches the schema archive of the published bundle, the
 checksums of every artifact, and the bill of materials. A pre-release is
 marked as such, so that it is not the latest release.
 
+The lane writes the assets to the directory `release`: the wheel and the source
+distribution to the directory `release/python`, the npm package to the
+directory `release/npm`, and the archive of the schema bundle, the checksums,
+the bill of materials, the license, and the changelog to the directory
+`release` itself. The publisher of PyPI reads the directory `release/python`
+and the publisher of npm reads the directory `release/npm`, so that no artifact
+reaches the wrong registry. The name of every asset in the checksums is its
+file name, so that the file of the checksums names the asset of the GitHub
+Release.
+
 ## Publishing security
 
 - Prefer PyPI trusted publishing with OIDC.
@@ -472,9 +482,9 @@ The builder of the artifacts writes the checksums and the bill of materials.
 
 ```shell
 bazel-bin/tools/packaging/build_package checksums \
-  --artifact "typcast-1.0.0-py3-none-any.whl=release/typcast-1.0.0-py3-none-any.whl" \
-  --artifact "typcast-1.0.0.tar.gz=release/typcast-1.0.0.tar.gz" \
-  --artifact "typcast-1.0.0.tgz=release/typcast-1.0.0.tgz" \
+  --artifact "typcast-1.0.0-py3-none-any.whl=release/python/typcast-1.0.0-py3-none-any.whl" \
+  --artifact "typcast-1.0.0.tar.gz=release/python/typcast-1.0.0.tar.gz" \
+  --artifact "typcast-1.0.0.tgz=release/npm/typcast-1.0.0.tgz" \
   --output release/SHA256SUMS
 bazel-bin/tools/packaging/build_package sbom \
   --version 1.0.0 \

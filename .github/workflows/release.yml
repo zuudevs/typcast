@@ -57,7 +57,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.version || github.ref }}
       - name: Set up Bazelisk
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c64acab7fa54587492daeaeffdab # 0.19.2
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-cache: true
           disk-cache: "true"
@@ -87,7 +87,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.version || github.ref }}
       - name: Set up Bazelisk
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c64acab7fa54587492daeaeffdab # 0.19.2
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-cache: true
           disk-cache: "true"
@@ -129,7 +129,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.version || github.ref }}
       - name: Set up Bazelisk
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c64acab7fa54587492daeaeffdab # 0.19.2
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-cache: true
           disk-cache: "true"
@@ -155,7 +155,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.version || github.ref }}
       - name: Set up Bazelisk
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c64acab7fa54587492daeaeffdab # 0.19.2
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
           bazelisk-cache: true
           disk-cache: "true"
@@ -175,20 +175,23 @@ jobs:
             //tools/publish:publish_schemas
       - name: Assemble the assets of the release
         run: |
-          mkdir -p release
-          cp bazel-bin/packages/python/wheel/*.whl release/
-          cp bazel-bin/packages/python/sdist/*.tar.gz release/
-          cp bazel-bin/packages/typescript/npm_package/*.tgz release/
+          mkdir -p release/python release/npm
+          cp bazel-bin/packages/python/wheel/*.whl release/python/
+          cp bazel-bin/packages/python/sdist/*.tar.gz release/python/
+          cp bazel-bin/packages/typescript/npm_package/*.tgz release/npm/
           cp LICENSE CHANGELOG.md release/
           bazel-bin/tools/publish/publish_schemas archive \
-            --version "$RELEASE_TAG" \
             --input "$GITHUB_WORKSPACE/specs/schemas" \
             --manifest "$GITHUB_WORKSPACE/bazel-bin/specs/schemas/schema_manifest.txt" \
             --output "release/typcast-schemas-$RELEASE_TAG.tar.gz"
       - name: Write the checksums and the bill of materials
         run: |
           arguments=()
-          for artifact in release/*.whl release/*.tar.gz release/*.tgz; do
+          for artifact in \
+            release/python/*.whl \
+            release/python/*.tar.gz \
+            release/npm/*.tgz \
+            release/typcast-schemas-*.tar.gz; do
             arguments+=(--artifact "$(basename "$artifact")=$artifact")
           done
           bazel-bin/tools/packaging/build_package checksums \
@@ -197,11 +200,21 @@ jobs:
           bazel-bin/tools/packaging/build_package sbom \
             --version "${RELEASE_TAG#v}" \
             --output release/sbom.cyclonedx.json
+      # The paths are listed one by one, so that the root of the artifact is
+      # the directory `release` and every job finds the files at the path
+      # that the package job wrote them to.
       - name: Upload the assets of the release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
-          path: release/
+          path: |
+            release/python
+            release/npm
+            release/typcast-schemas-*.tar.gz
+            release/SHA256SUMS
+            release/sbom.cyclonedx.json
+            release/LICENSE
+            release/CHANGELOG.md
           if-no-files-found: error
           retention-days: 7
 
@@ -223,10 +236,13 @@ jobs:
         with:
           name: release-assets
           path: release
+      # The directory holds the wheel and the source distribution only, so
+      # that the archive of the schema bundle is never published to the
+      # registry.
       - name: Publish the Python package
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          packages-dir: release
+          packages-dir: release/python
           verbose: true
 
   publish-npm:
@@ -255,7 +271,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish the npm package
-        run: npm publish release/*.tgz --access public --provenance
+        run: npm publish release/npm/*.tgz --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -284,9 +300,10 @@ jobs:
             --title "$RELEASE_TAG" \
             --generate-notes \
             "${arguments[@]}" \
-            release/*.whl \
-            release/*.tar.gz \
-            release/*.tgz \
+            release/python/*.whl \
+            release/python/*.tar.gz \
+            release/npm/*.tgz \
+            release/typcast-schemas-*.tar.gz \
             release/SHA256SUMS \
             release/sbom.cyclonedx.json \
             release/LICENSE \
