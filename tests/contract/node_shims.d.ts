@@ -27,11 +27,11 @@ declare module "node:fs" {
     readonly size: number;
     isFile(): boolean;
   };
-  export function cpSync(
-    source: string,
-    destination: string,
-    options: { readonly recursive: boolean; readonly dereference: boolean },
+  export function mkdirSync(
+    path: string,
+    options: { readonly recursive: boolean },
   ): void;
+  export function copyFileSync(source: string, destination: string): void;
   export function mkdtempSync(prefix: string): string;
   export function rmSync(
     path: string,

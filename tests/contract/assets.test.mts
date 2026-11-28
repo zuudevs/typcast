@@ -16,8 +16,9 @@
  */
 
 import {
-  cpSync,
+  copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -173,6 +174,17 @@ function filesOf(directory: string): readonly string[] {
   return found;
 }
 
+/** Copies the files of a directory into another directory as real files. */
+function copyFiles(source: string, destination: string): void {
+  mkdirSync(destination, { recursive: true });
+  for (const relative of filesOf(source)) {
+    const segments = relative.split("/");
+    const target = join(destination, ...segments);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(source, ...segments), target);
+  }
+}
+
 const failures: string[] = [];
 
 function check(condition: boolean, message: string): void {
@@ -187,10 +199,12 @@ function main(): void {
   const sourceRoot = join(root, ASSETS_DIRECTORY, manifest.root);
   // The tree of the runfiles holds a link for every file, so the runner copies
   // the root into a temporary directory. The layer rejects a link that points
-  // outside the root, and the copy holds real files.
+  // outside the root, and the copy holds real files. The runner copies the
+  // files one by one, because a recursive copy keeps the links of the source
+  // on the platforms where the copy does not follow them.
   const temporary = mkdtempSync(join(tmpdir(), "typcast-assets-"));
   const assetRoot = join(temporary, "root");
-  cpSync(sourceRoot, assetRoot, { recursive: true, dereference: true });
+  copyFiles(sourceRoot, assetRoot);
 
   const found = filesOf(sourceRoot).map((name) => name.split(sep).join("/")).sort();
   const expected = manifest.files.map((entry) => entry.path).sort();
