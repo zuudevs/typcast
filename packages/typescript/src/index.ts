@@ -5,8 +5,8 @@
  * serializes to the language-neutral document IR and reads it back, and the
  * validation engine checks the semantic rules of a document. The fluent
  * builder is the primary API of the SDK, the emitter turns a document
- * into Typst source, and the asset layer resolves the files that a document
- * references. The compiler adapter is not part of this release.
+ * into Typst source, the asset layer resolves the files that a document
+ * references, and the compiler adapter turns a document into a PDF.
  */
 
 export {
@@ -15,12 +15,19 @@ export {
   CODE_ASSET_TRAVERSAL,
   CODE_ASSET_UNREADABLE,
   CODE_ASSET_UNSAFE_PATH,
+  CODE_COMPILER_BAD_VERSION,
+  CODE_COMPILER_FAILED,
+  CODE_COMPILER_INVALID_OUTPUT,
+  CODE_COMPILER_NOT_FOUND,
+  CODE_COMPILER_TIMEOUT,
+  CODE_COMPILER_UNSUPPORTED,
   CODE_EMPTY_CONTENT,
   CODE_EMIT_INVARIANT,
   CODE_EMIT_UNKNOWN_TYPE,
   CODE_EMIT_UNSAFE_VALUE,
   CODE_INVALID_ARGUMENT,
   CODE_INVALID_ASSET_ROOT,
+  CODE_INVALID_COMPILER_PATH,
   CODE_INVALID_DATE,
   CODE_INVALID_ENUM,
   CODE_INVALID_HEADING_LEVEL,
@@ -28,6 +35,7 @@ export {
   CODE_INVALID_MODULE_ALIAS,
   CODE_INVALID_RAW_LIMIT,
   CODE_INVALID_STATE,
+  CODE_INVALID_TIMEOUT,
   CODE_MALFORMED_JSON,
   CODE_MODULE_ALIAS_AND_ITEMS,
   CODE_NOT_SERIALIZABLE,
@@ -43,6 +51,7 @@ export {
   CODE_UNSUPPORTED_VERSION,
   ApiUsageError,
   AssetError,
+  CompileError,
   ConfigError,
   EmitError,
   PHASE_API,
@@ -75,6 +84,20 @@ export type {
   ResolvedAsset,
   StagedAsset,
 } from "./assets/index.js";
+export {
+  COMPILER_NAME,
+  DEFAULT_TIMEOUT_MS,
+  MAXIMUM_TYPST_VERSION,
+  MINIMUM_TYPST_VERSION,
+  SUPPORTED_TYPST_RANGE,
+  VERSION_TIMEOUT_MS,
+  compilePdf,
+  writePdf,
+} from "./compiler/index.js";
+export type {
+  CompileOptions,
+  CompileResult,
+} from "./compiler/index.js";
 export {
   DocumentBuilder,
   bold,

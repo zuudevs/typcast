@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Sequence
 
 from typcast.canonical import assert_encodable
@@ -14,6 +15,8 @@ from typcast.models.page import Page
 from typcast.version import SCHEMA_VERSION, check_schema_version
 
 if TYPE_CHECKING:
+    from typcast.compiler.config import CompileConfig
+    from typcast.compiler.result import CompileResult
     from typcast.validations.config import TypcastConfig
 
 __all__ = ["Document"]
@@ -105,6 +108,37 @@ class Document:
         from typcast.emitter import emit_typst
 
         return emit_typst(self, config)
+
+    def compile_pdf(
+        self,
+        output_path: "str | Path | None" = None,
+        config: "CompileConfig | None" = None,
+    ) -> "CompileResult":
+        """Compiles the document and returns the PDF.
+
+        The method validates the document again before it compiles it, it
+        resolves the assets that the document names, and it removes the
+        workspace of the compilation before it returns. When `output_path` is
+        given, the PDF is written to that path atomically, and the result
+        holds no bytes. Otherwise the result holds the bytes of the PDF.
+        """
+        from typcast.compiler import compile_pdf
+
+        return compile_pdf(self, output_path, config)
+
+    def write_pdf(
+        self,
+        path: "str | Path",
+        config: "CompileConfig | None" = None,
+    ) -> "CompileResult":
+        """Compiles the document and writes the PDF to a path.
+
+        The method writes the PDF atomically, and it leaves no partial file
+        at the path when the compilation fails.
+        """
+        from typcast.compiler import compile_pdf
+
+        return compile_pdf(self, path, config)
 
     @classmethod
     def from_dict(cls, value: Any) -> "Document":

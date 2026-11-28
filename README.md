@@ -6,9 +6,9 @@ the JavaScript/TypeScript ecosystem.
 The repository is managed as a Bazel monorepo. The current implementation is an
 early foundation: it includes a CSV-backed JSON template generator, the
 immutable document model, the semantic validation engine, the validation
-against the JSON Schema contract, the fluent builder, the Typst emitter, and
-the asset layer of the Python and TypeScript SDKs, and build targets for the
-two packages.
+against the JSON Schema contract, the fluent builder, the Typst emitter, the
+asset layer, and the Typst compiler adapter of the Python and TypeScript SDKs,
+and build targets for the two packages.
 
 ## Repository layout
 
@@ -170,8 +170,9 @@ The product, architecture, contract, and engineering documentation is in
 The documents describe the approved MVP baseline. The SDK exposes the immutable
 document model, the JSON serialization, the semantic validation engine, the
 fluent builder with its span helpers and its table helpers, the Typst emitter,
-and the asset layer. The compiler adapter and the packaging are not implemented
-yet. The continuous integration workflows and the release tooling are.
+the asset layer, and the Typst compiler adapter. The packaging is not
+implemented yet. The continuous integration workflows and the release tooling
+are.
 
 ## Contributing
 

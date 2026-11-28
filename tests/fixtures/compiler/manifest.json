@@ -1,0 +1,165 @@
+{
+  "command": {
+    "root_flag": "--root",
+    "cache_flag": "--package-cache-path",
+    "flags": [
+      ["--format", "pdf"],
+      ["--diagnostic-format", "short"]
+    ],
+    "document_name": "document.typ",
+    "output_name": "output.pdf"
+  },
+  "workspace": {
+    "files": [
+      "document.typ",
+      "packages/",
+      "package-cache/"
+    ]
+  },
+  "cases": [
+    {
+      "name": "success",
+      "environment": {},
+      "version": "0.15.1"
+    },
+    {
+      "name": "assets",
+      "environment": {},
+      "image": "figures/revenue.png",
+      "asset_root": true,
+      "workspace_files": [
+        "figures/revenue.png"
+      ]
+    },
+    {
+      "name": "unsupported_version",
+      "environment": {
+        "TYPCAST_FAKE_VERSION": "0.14.0"
+      },
+      "error": {
+        "code": "TYPCAST-COMPILER-0002",
+        "path": null,
+        "severity": "error"
+      }
+    },
+    {
+      "name": "unsupported_version_allowed",
+      "environment": {
+        "TYPCAST_FAKE_VERSION": "0.14.0"
+      },
+      "allow_unsupported": true,
+      "version": "0.14.0",
+      "warning": {
+        "code": "TYPCAST-COMPILER-0002",
+        "path": null,
+        "severity": "warning"
+      }
+    },
+    {
+      "name": "unparsable_version",
+      "environment": {
+        "TYPCAST_FAKE_VERSION_OUTPUT": "typst without a version"
+      },
+      "error": {
+        "code": "TYPCAST-COMPILER-0006",
+        "path": null,
+        "severity": "error"
+      }
+    },
+    {
+      "name": "failed_compilation",
+      "environment": {
+        "TYPCAST_FAKE_EXIT_CODE": "1",
+        "TYPCAST_FAKE_STDERR": "document.typ:3:5: error: unknown variable\n"
+      },
+      "error": {
+        "code": "TYPCAST-COMPILER-0004",
+        "path": null,
+        "severity": "error",
+        "message": "unknown variable",
+        "location": {
+          "file": "document.typ",
+          "line": 3,
+          "column": 5
+        }
+      }
+    },
+    {
+      "name": "raw_failure",
+      "environment": {
+        "TYPCAST_FAKE_EXIT_CODE": "1",
+        "TYPCAST_FAKE_STDERR": "boom\n"
+      },
+      "error": {
+        "code": "TYPCAST-COMPILER-0004",
+        "path": null,
+        "severity": "error"
+      }
+    },
+    {
+      "name": "invalid_output",
+      "environment": {
+        "TYPCAST_FAKE_OUTPUT": "not a pdf"
+      },
+      "error": {
+        "code": "TYPCAST-COMPILER-0005",
+        "path": null,
+        "severity": "error"
+      }
+    },
+    {
+      "name": "missing_compiler",
+      "environment": {},
+      "compiler": "missing",
+      "error": {
+        "code": "TYPCAST-COMPILER-0001",
+        "path": null,
+        "severity": "error"
+      }
+    },
+    {
+      "name": "invalid_compiler_path",
+      "environment": {},
+      "compiler": "directory",
+      "error": {
+        "code": "TYPCAST-CONFIG-0003",
+        "path": "/typst_path",
+        "severity": "error"
+      }
+    },
+    {
+      "name": "missing_asset_root",
+      "environment": {},
+      "image": "figures/revenue.png",
+      "error": {
+        "code": "TYPCAST-CONFIG-0001",
+        "path": "/asset_root",
+        "severity": "error"
+      }
+    },
+    {
+      "name": "timeout",
+      "environment": {
+        "TYPCAST_FAKE_SLEEP": "2"
+      },
+      "timeout_ms": 250,
+      "error": {
+        "code": "TYPCAST-COMPILER-0003",
+        "path": null,
+        "severity": "error"
+      }
+    },
+    {
+      "name": "compiler_warning",
+      "environment": {
+        "TYPCAST_FAKE_STDERR": "document.typ:1:1: warning: a hint\n"
+      },
+      "warning": {
+        "code": "TYPCAST-COMPILER-0004",
+        "path": null,
+        "severity": "warning",
+        "message": "a hint"
+      }
+    }
+  ]
+}

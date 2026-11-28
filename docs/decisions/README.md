@@ -38,6 +38,7 @@ explains why a decision was made; it does not replace the detailed specification
 | [ADR-0027](ADR-0027-instance-validation-against-the-json-schema-contract.md) | Instance validation against the JSON Schema contract | Accepted |
 | [ADR-0028](ADR-0028-typst-emitter.md) | The Typst emitter of the document IR | Accepted |
 | [ADR-0029](ADR-0029-asset-layer.md) | The asset layer of the document IR | Accepted |
+| [ADR-0030](ADR-0030-compiler-adapter.md) | The compiler adapter of the document IR | Accepted |
 
 ## Template
 

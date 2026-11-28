@@ -1,0 +1,14 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
+package(
+    default_visibility = ["//visibility:public"],
+)
+
+# The fake Typst compiler of the tests of the compiler adapter. The binary
+# mimics the version query and the compilation of the Typst CLI, so that the
+# tests of the adapter run without a Typst installation.
+py_binary(
+    name = "fake_typst",
+    srcs = ["fake_typst.py"],
+    main = "fake_typst.py",
+)

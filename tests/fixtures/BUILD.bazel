@@ -109,10 +109,28 @@ js_library(
     ],
 )
 
+# The shared compiler fixtures. Both SDKs read the same manifest, so the
+# manifest is the single source of truth of the cross-language compiler
+# contract tests.
+filegroup(
+    name = "compiler_documents",
+    srcs = glob([
+        "compiler/**/*.json",
+    ]),
+)
+
+js_library(
+    name = "compiler_fixtures",
+    srcs = [
+        ":compiler_documents",
+    ],
+)
+
 exports_files([
     "documents/manifest.json",
     "validation/manifest.json",
     "builder/manifest.json",
     "schema/manifest.json",
     "assets/manifest.json",
+    "compiler/manifest.json",
 ])

@@ -7,6 +7,7 @@ bytes for the same document.
 
 from typcast.emitter.emitter import (
     EMITTER_HEADER,
+    emit_source,
     emit_typst,
     escape_string,
     escape_text,
@@ -16,6 +17,7 @@ from typcast.emitter.emitter import (
 
 __all__ = [
     "EMITTER_HEADER",
+    "emit_source",
     "emit_typst",
     "escape_string",
     "escape_text",

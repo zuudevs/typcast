@@ -1,8 +1,8 @@
 # Compiler adapter
 
-Status: CONFIRMED
+Status: IMPLEMENTED
 Scope: Normative
-Last updated: 2026-11-24
+Last updated: 2026-11-28
 
 ## Purpose
 
@@ -16,8 +16,8 @@ compiler.
 | Property | Value | Status |
 |---|---|---|
 | Backend | Typst CLI | CONFIRMED |
-| Supported range | `>=0.15.0 <0.16.0` | PROPOSED |
-| Tested version | `0.15.1` | PROPOSED |
+| Supported range | `>=0.15.0 <0.16.0` | CONFIRMED |
+| Tested version | `0.15.1` | CONFIRMED |
 | Override | Explicit `allow_unsupported_typst` flag | CONFIRMED |
 | Retry | None | CONFIRMED |
 | Default timeout | 60 seconds per document | CONFIRMED |
@@ -72,7 +72,7 @@ Rules:
 Command shape:
 
 ```text
-typst compile --root <workspace> --format pdf --diagnostic-format short <input> <output>
+typst compile --root <workspace> --format pdf --diagnostic-format short --package-cache-path <workspace>/package-cache <input> <output>
 ```
 
 Rules:
@@ -82,6 +82,8 @@ Rules:
 - Set `--root` to the workspace so that absolute paths cannot escape it.
 - Use `--format pdf` explicitly.
 - Use `--diagnostic-format short` for parseable diagnostics.
+- Point the package cache at the workspace, so that every package artifact
+  stays inside the workspace and is removed with it.
 - Do not pass user-controlled flags.
 - Do not enable `--open`.
 - Do not enable experimental features.
@@ -144,7 +146,7 @@ Rules:
 - On failure, do not leave a partial PDF at the requested path.
 - If the destination cannot be written, produce `TYPCAST-IO-0005`.
 
-The overwrite policy for an existing destination is `PROPOSED` as atomic
+The overwrite policy for an existing destination is `CONFIRMED` as atomic
 overwrite. A future option may require explicit confirmation.
 
 ## Diagnostics
@@ -183,44 +185,56 @@ the raw stderr in `details.raw` and no location.
 
 ## Current state
 
-There is no compiler adapter in the repository. No source file invokes Typst,
-checks its version, or handles compiler diagnostics. The local development
-machine has `typst 0.15.1`, which is the initial tested version.
+Both SDKs implement the adapter. The Python SDK holds it under
+`packages/python/src/typcast/compiler/`, the TypeScript SDK under
+`packages/typescript/src/compiler/`, and both expose `compile_pdf()` and
+`write_pdf()` in Python and `compilePdf()` and `writePdf()` in TypeScript. The
+decision is recorded in ADR-0030.
+
+The tests use the fake compiler of `tests/compiler/fake_typst.py`, so they run
+without a Typst installation. The local development machine has `typst 0.15.1`,
+which is the tested version.
 
 ## Requirements
 
 | ID | Requirement | Status | Verification |
 |---|---|---|---|
-| COMP-001 | The adapter MUST use the Typst CLI as the only MVP backend. | CONFIRMED | Code review. |
-| COMP-002 | The adapter MUST resolve an explicit path before `PATH`. | CONFIRMED | Discovery test. |
-| COMP-003 | The adapter MUST NOT bundle or install Typst. | CONFIRMED | Dependency review. |
-| COMP-004 | The adapter MUST check the compiler version before compilation. | CONFIRMED | Version test. |
-| COMP-005 | The adapter MUST reject unsupported versions unless overridden. | CONFIRMED | Negative test. |
-| COMP-006 | The adapter MUST invoke the compiler without a shell. | CONFIRMED | Command-capture test. |
-| COMP-007 | The adapter MUST set `--root` to the workspace. | CONFIRMED | Command-capture test. |
-| COMP-008 | The adapter MUST use `--diagnostic-format short`. | CONFIRMED | Command-capture test. |
-| COMP-009 | The adapter MUST apply a configurable timeout. | CONFIRMED | Timeout test. |
-| COMP-010 | The adapter MUST terminate the compiler on timeout. | CONFIRMED | Timeout test. |
-| COMP-011 | The adapter MUST map non-zero exits to `TYPCAST-COMPILER-0004`. | CONFIRMED | Negative test. |
-| COMP-012 | The adapter MUST map missing output to `TYPCAST-COMPILER-0005`. | CONFIRMED | Negative test. |
-| COMP-013 | The adapter MUST validate the PDF header. | CONFIRMED | Compiler test. |
-| COMP-014 | The adapter MUST copy assets into the workspace. | CONFIRMED | Workspace test. |
-| COMP-015 | The adapter MUST clean the workspace after use. | CONFIRMED | Workspace test. |
-| COMP-016 | The adapter MUST write output atomically. | CONFIRMED | Failure test. |
-| COMP-017 | The adapter MUST NOT leave partial output on failure. | CONFIRMED | Failure test. |
-| COMP-018 | The adapter MUST record the compiler version in the result. | CONFIRMED | Result test. |
-| COMP-019 | The adapter MUST parse short diagnostics when possible. | CONFIRMED | Diagnostic test. |
-| COMP-020 | The adapter MUST preserve raw compiler output in details. | CONFIRMED | Diagnostic test. |
-| COMP-021 | The adapter MUST NOT fetch Typst packages. | CONFIRMED | Command review. |
-| COMP-022 | The adapter MUST NOT retry automatically. | CONFIRMED | Behavior test. |
+| COMP-001 | The adapter MUST use the Typst CLI as the only MVP backend. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the command cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| COMP-002 | The adapter MUST resolve an explicit path before `PATH`. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the discovery cases of both SDKs. |
+| COMP-003 | The adapter MUST NOT bundle or install Typst. | IMPLEMENTED | `packages/python/src/typcast/compiler/` and `packages/typescript/src/compiler/` hold no download and no installer; the SDK manifests carry no dependency on Typst. |
+| COMP-004 | The adapter MUST check the compiler version before compilation. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the version cases of both SDKs. |
+| COMP-005 | The adapter MUST reject unsupported versions unless overridden. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the unsupported-version cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| COMP-006 | The adapter MUST invoke the compiler without a shell. | IMPLEMENTED | `packages/python/src/typcast/compiler/process.py` and `packages/typescript/src/compiler/process.ts` pass the arguments as an array and never name a shell; the command cases of both SDKs. |
+| COMP-007 | The adapter MUST set `--root` to the workspace. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the command cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| COMP-008 | The adapter MUST use `--diagnostic-format short`. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the command cases of both SDKs. |
+| COMP-009 | The adapter MUST apply a configurable timeout. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the timeout cases of both SDKs. |
+| COMP-010 | The adapter MUST terminate the compiler on timeout. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the timeout cases of both SDKs. |
+| COMP-011 | The adapter MUST map non-zero exits to `TYPCAST-COMPILER-0004`. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the failure cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| COMP-012 | The adapter MUST map missing output to `TYPCAST-COMPILER-0005`. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the output cases of both SDKs. |
+| COMP-013 | The adapter MUST validate the PDF header. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the output cases of both SDKs. |
+| COMP-014 | The adapter MUST copy assets into the workspace. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the workspace cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| COMP-015 | The adapter MUST clean the workspace after use. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the workspace cases of both SDKs. |
+| COMP-016 | The adapter MUST write output atomically. | IMPLEMENTED | `packages/python/src/typcast/compiler/adapter.py` and `packages/typescript/src/compiler/adapter.ts` write a temporary file in the directory of the output and rename it into place; the output cases of both SDKs. |
+| COMP-017 | The adapter MUST NOT leave partial output on failure. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the failure cases of both SDKs. |
+| COMP-018 | The adapter MUST record the compiler version in the result. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the result cases of both SDKs. |
+| COMP-019 | The adapter MUST parse short diagnostics when possible. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs. |
+| COMP-020 | The adapter MUST preserve raw compiler output in details. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs. |
+| COMP-021 | The adapter MUST NOT fetch Typst packages. | IMPLEMENTED | The command names the package cache of the workspace, and the adapter opens no socket; the command cases of both SDKs. |
+| COMP-022 | The adapter MUST NOT retry automatically. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the failure cases of both SDKs, which count one invocation of the compiler. |
 
-## Open questions
+## Resolved questions
 
-- What is the exact supported Typst range after the first compatibility run?
-- Should timeout be configurable per operation or per document only?
-- Should the adapter expose a pluggable compiler backend interface in the MVP?
-- Should output overwrite require an explicit flag?
-- Should the adapter set a reproducible creation timestamp for PDFs?
+- The supported range is `>=0.15.0 <0.16.0`, and the tested version is `0.15.1`.
+  A new Typst minor release needs a compatibility review before it enters the
+  range.
+- The timeout is a property of the call, and the configuration holds it per
+  call. The MVP has no timeout per operation.
+- The adapter exposes no pluggable compiler backend interface. The Typst CLI is
+  the only backend of the MVP.
+- The output overwrites an existing destination atomically. A future option may
+  require an explicit confirmation.
+- The adapter sets no reproducible creation timestamp for the PDF. The
+  reproducibility of a PDF is a property of the compiler, not of the adapter.
 
 ## Related documents
 

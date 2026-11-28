@@ -196,6 +196,11 @@ keeps its own error contract. The decision is recorded in ADR-0027.
 | `TYPCAST-COMPILER-0005` | error | compiler | PDF output is missing, empty, or invalid. |
 | `TYPCAST-COMPILER-0006` | error | compiler | Typst version output could not be parsed. |
 
+The compiler adapter reports the diagnostics of this family with the phase
+`compiler`. A warning of the compiler and a version outside the supported range
+that the caller allowed use the same family with the severity `warning`. The
+decision is recorded in ADR-0030.
+
 ### IO
 
 | Code | Severity | Phase | Meaning |
@@ -292,6 +297,47 @@ Rules:
   document, because the model and the reader reject such a node before it
   reaches the emitter.
 - Two SDKs report the same diagnostic for the same document.
+
+## Compiler diagnostics
+
+The compiler adapter reports the diagnostics of the family `TYPCAST-COMPILER-*`
+with the phase `compiler`. The details of every diagnostic of the family name
+the compiler and the reason of the failure, so that a caller can act on the
+failure without reading the message.
+
+| Code | Path | Details | Message |
+|---|---|---|---|
+| `TYPCAST-COMPILER-0001` | `null`. | `path` is the path of the compiler, or `command` is the name of the compiler that the `PATH` does not hold. | `'typst' was not found on the PATH.` |
+| `TYPCAST-COMPILER-0002` | `null`. | `version` is the version that the compiler reported, and `supported` is the supported range. | `'typst 0.14.0' is outside the supported range '>=0.15.0 <0.16.0'.` |
+| `TYPCAST-COMPILER-0003` | `null`. | `timeout_ms` is the timeout that the compilation or the version check used, in milliseconds. | `'typst compile' timed out after 60.0 seconds.` |
+| `TYPCAST-COMPILER-0004` | `null`. | `raw` is the raw line of the compiler, or the raw standard error, and `exit_code` is the status of the compiler. | `unknown variable` |
+| `TYPCAST-COMPILER-0005` | `null`. | `path` is the name of the output file of the workspace. | `'typst compile' produced an output file that is not a PDF.` |
+| `TYPCAST-COMPILER-0006` | `null`. | `raw` is the raw output of the version query. | `'typst --version' printed output that holds no version.` |
+| `TYPCAST-CONFIG-0002` | `/timeout_seconds` in Python and `/timeout_ms` in TypeScript. | `value` is the rejected timeout. | `'/timeout_seconds' must be a positive finite number, got '0'.` |
+| `TYPCAST-CONFIG-0003` | `/typst_path`. | `reason` is `not_a_file` or `not_executable`, and `value` is the rejected path. | `'/typst_path' names 'typst', which is not an executable file.` |
+
+Rules:
+
+- The adapter raises one `CompileError` with one or more diagnostics of the
+  family. The first diagnostic is the primary cause, and the rest are the
+  warnings of the compiler.
+- The `path` of a diagnostic of the compiler is `null`, because a failure of the
+  compiler is not tied to a node of the document. The file of a diagnostic of
+  the compiler is in the `location`.
+- A line of the short output of the compiler that the adapter can parse becomes
+  a diagnostic with the code `TYPCAST-COMPILER-0004`, the severity of the line,
+  the file, the line, and the column in the `location`, and the raw line in the
+  details.
+- A line that the adapter cannot parse leaves the location empty, and the raw
+  standard error of the compiler is in the details.
+- The severity of a diagnostic of the compiler is `error` for a failure and
+  `warning` for a warning of the compiler and for an unsupported version that
+  the caller allowed.
+- The reason of a failure of the file system is never in the message. The
+  message names the reason in the words of the contract, so that two SDKs report
+  the same message.
+- Two SDKs report the same diagnostic for the same compiler and the same
+  document.
 
 ## IO diagnostics
 
@@ -415,8 +461,8 @@ parsers of the two runtimes word their reason differently.
 | DIAG-015 | The message of a diagnostic MUST be the same in both SDKs, and MUST show at most 64 code points of a rejected value. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the message cases, and `//tests/contract:contract_py` and `//tests/contract:contract_ts_test` compare the message of every negative fixture that the manifest names. |
 | DIAG-016 | The details of a diagnostic MUST be the same in both SDKs, except the reason of the parser of the runtime. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the details cases, and `//tests/contract:contract_py` and `//tests/contract:contract_ts_test` compare the details of every negative fixture that the manifest names. |
 | DIAG-017 | A rejected value MUST be shown in one canonical form in both SDKs: the same escaping of the quotes, the backslash, and the control characters, and the same limit of 64 Unicode code points. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the rejected-value cases, and the shared fixtures `date-quoted.json`, `date-control-chars.json`, `date-long.json`, `date-unicode.json`, `version-quoted.json`, `version-control-chars.json`, `version-long.json`, `enum-quoted.json`, `enum-control-chars.json`, and `enum-long.json` of `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`. |
-| DIAG-007 | Compiler diagnostics MUST preserve raw output in `details.raw`. | CONFIRMED | Compiler test. |
-| DIAG-008 | Compiler diagnostics MUST include location when parseable. | CONFIRMED | Compiler test. |
+| DIAG-007 | Compiler diagnostics MUST preserve raw output in `details.raw`. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| DIAG-008 | Compiler diagnostics MUST include location when parseable. | IMPLEMENTED | `//packages/python/tests:compiler_tests`; `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
 | DIAG-009 | Messages MUST be English-only for `1.0.0`. | IMPLEMENTED | Every diagnostic message of both SDKs is English. |
 | DIAG-010 | Applications MUST be able to handle errors by code. | IMPLEMENTED | The `TYPCAST-*` code constants of both SDKs; the manifest of the shared fixtures names the expected code of every negative fixture, and the builder cases of `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run` name the code of every error of the builder. |
 | DIAG-011 | Warnings MUST follow the policy in this document: only the listed conditions warn, warnings never raise, and warnings never fail a release gate. | CONFIRMED | Warning-policy tests and release review. |
@@ -425,6 +471,7 @@ parsers of the two runtimes word their reason differently.
 | DIAG-019 | The validation of an instance against the JSON Schema contract MUST use the family `TYPCAST-SCH-*` with the phase `validation`, MUST name the keyword of the broken rule in the details, and MUST report the same diagnostics in both SDKs. | IMPLEMENTED | `//packages/python/tests:schema_tests` and `//packages/typescript:schema_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:schema_py` and `//tests/contract:schema_ts_test`. |
 | DIAG-020 | The emitter MUST use the family `TYPCAST-EMIT-*` with the phase `emit`, MUST name the node that it cannot emit in the path and in the details, and MUST report the same diagnostic in both SDKs. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the diagnostic cases of both SDKs. |
 | DIAG-021 | The asset layer MUST use the family `TYPCAST-IO-*` with the phase `io`, MUST name the node that holds the path in the path and the file in the details, and MUST report the same diagnostic in both SDKs. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
+| DIAG-022 | The compiler adapter MUST use the family `TYPCAST-COMPILER-*` with the phase `compiler`, MUST report the raw output of the compiler and the location of a diagnostic that it can parse, and MUST report the same diagnostic in both SDKs. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
 
 ## Open questions
 

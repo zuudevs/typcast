@@ -4,8 +4,8 @@ The package exposes the immutable document model of the IR. The model
 serializes to the language-neutral document IR and reads it back, and the
 validation engine checks the semantic rules of a document. The fluent
 builder is the primary API of the SDK, the emitter turns a document into
-Typst source, and the asset layer resolves the files that a document
-references. The compiler adapter is not part of this release.
+Typst source, the asset layer resolves the files that a document references,
+and the compiler adapter turns a document into a PDF.
 """
 
 from typcast.assets import (
@@ -28,6 +28,13 @@ from typcast.builder import (
     raw_inline,
     text,
 )
+from typcast.compiler import (
+    SUPPORTED_TYPST_RANGE,
+    CompileConfig,
+    CompileResult,
+    compile_pdf,
+    write_pdf,
+)
 from typcast.diagnostics import (
     ApiUsageError,
     AssetError,
@@ -36,13 +43,22 @@ from typcast.diagnostics import (
     CODE_ASSET_TRAVERSAL,
     CODE_ASSET_UNREADABLE,
     CODE_ASSET_UNSAFE_PATH,
+    CODE_COMPILER_BAD_VERSION,
+    CODE_COMPILER_FAILED,
+    CODE_COMPILER_INVALID_OUTPUT,
+    CODE_COMPILER_NOT_FOUND,
+    CODE_COMPILER_TIMEOUT,
+    CODE_COMPILER_UNSUPPORTED,
     CODE_EMIT_INVARIANT,
     CODE_EMIT_UNKNOWN_TYPE,
     CODE_EMIT_UNSAFE_VALUE,
     CODE_INVALID_ASSET_ROOT,
+    CODE_INVALID_COMPILER_PATH,
+    CODE_INVALID_TIMEOUT,
     CODE_OUTPUT_NOT_WRITTEN,
     CODE_SCHEMA_UNSUPPORTED_KEYWORD,
     CODE_SCHEMA_VIOLATION,
+    CompileError,
     ConfigError,
     Diagnostic,
     EmitError,
@@ -95,13 +111,24 @@ __all__ = [
     "CODE_ASSET_TRAVERSAL",
     "CODE_ASSET_UNREADABLE",
     "CODE_ASSET_UNSAFE_PATH",
+    "CODE_COMPILER_BAD_VERSION",
+    "CODE_COMPILER_FAILED",
+    "CODE_COMPILER_INVALID_OUTPUT",
+    "CODE_COMPILER_NOT_FOUND",
+    "CODE_COMPILER_TIMEOUT",
+    "CODE_COMPILER_UNSUPPORTED",
     "CODE_INVALID_ASSET_ROOT",
+    "CODE_INVALID_COMPILER_PATH",
+    "CODE_INVALID_TIMEOUT",
     "CODE_OUTPUT_NOT_WRITTEN",
     "CODE_SCHEMA_UNSUPPORTED_KEYWORD",
     "CODE_SCHEMA_VIOLATION",
     "CODE_EMIT_INVARIANT",
     "CODE_EMIT_UNKNOWN_TYPE",
     "CODE_EMIT_UNSAFE_VALUE",
+    "CompileConfig",
+    "CompileError",
+    "CompileResult",
     "ConfigError",
     "DEFAULT_MAX_RAW_BYTES",
     "Diagnostic",
@@ -126,6 +153,7 @@ __all__ = [
     "RawSpan",
     "ResolvedAsset",
     "SCHEMA_VERSION",
+    "SUPPORTED_TYPST_RANGE",
     "SerializationError",
     "Span",
     "StagedAsset",
@@ -139,6 +167,7 @@ __all__ = [
     "bold",
     "cell",
     "column",
+    "compile_pdf",
     "italic",
     "line_break",
     "link",
@@ -149,4 +178,5 @@ __all__ = [
     "text",
     "validate_document",
     "validate_schema",
+    "write_pdf",
 ]

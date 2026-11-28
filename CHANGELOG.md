@@ -270,6 +270,53 @@ No release has been published yet. Every change so far is listed under
   SDK fails one of the two targets.
 - ADR-0029, which records the asset layer, the explicit root, and the fixed
   limits.
+- A Typst compiler adapter in both SDKs, with the public API `compile_pdf(
+  document, output_path=None, config=None)` and `write_pdf(document, path,
+  config=None)` in Python, and `compilePdf(document, options?)` and
+  `writePdf(document, path, options?)` in TypeScript. The adapter discovers an
+  installed Typst CLI, checks its version, compiles the emitted source in an
+  isolated workspace, and returns the PDF of the document.
+- The configuration of the compiler adapter. `CompileConfig(typst_path,
+  asset_root, timeout_seconds=60.0, allow_unsupported_typst=False)` in Python,
+  and `CompileOptions { typstPath, assetRoot, outputPath, timeoutMs,
+  allowUnsupportedTypst }` in TypeScript. The compiler path, the asset root,
+  the timeout, and the flag that allows an unsupported Typst version are taken
+  per call, and they are never stored in the document.
+- The rules of the compilation. The adapter invokes the compiler without a
+  shell, with `--root` set to the workspace, with `--format pdf`, with
+  `--diagnostic-format short`, and with the package cache of the workspace, so
+  that the compiler reads no file of the host outside of the workspace. The
+  workspace holds `document.typ`, the copied assets, `packages/`,
+  `package-cache/`, and `output.pdf`, and it is removed in every case.
+- The supported range of the compiler is `>=0.15.0 <0.16.0`, and the tested
+  version is `0.15.1`. A version outside the range raises `CompileError` with
+  `TYPCAST-COMPILER-0002`, and the flag `allow_unsupported_typst` turns that
+  failure into a warning in the result.
+- The diagnostics of the compiler adapter, which use the family
+  `TYPCAST-COMPILER-*` with the phase `compiler`. `TYPCAST-COMPILER-0001` names
+  a compiler that was not found, `TYPCAST-COMPILER-0002` a version outside the
+  supported range, `TYPCAST-COMPILER-0003` a timeout, `TYPCAST-COMPILER-0004`
+  a non-zero exit, `TYPCAST-COMPILER-0005` an output that is missing, empty, or
+  invalid, and `TYPCAST-COMPILER-0006` a version output that could not be
+  parsed. The codes are the ones that the diagnostics document already
+  reserved, so no new number is needed. A timeout that is not a positive
+  finite number raises `ConfigError` with `TYPCAST-CONFIG-0002`, and a compiler
+  path that names no executable file raises `ConfigError` with
+  `TYPCAST-CONFIG-0003`.
+- The output of the compilation is written atomically, so a failure leaves no
+  partial PDF at the requested path, and a destination that cannot be written
+  raises `AssetError` with `TYPCAST-IO-0005`.
+- A fake Typst compiler under `tests/compiler/`, which answers the version
+  query and the compilation with the scenario of the environment, so the tests
+  of the adapter run without a Typst installation and without a network.
+- Shared compiler fixtures under `tests/fixtures/compiler/`, with a manifest
+  that names the cases, the command, the workspace, and the diagnostic of every
+  case that must fail, and cross-language compiler contract runners,
+  `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`,
+  which read the same manifest and the same fake compiler, so a drift in the
+  command or in the diagnostics of either SDK fails one of the two targets.
+- ADR-0030, which records the compiler adapter, the isolated workspace, and
+  the decision to use the codes that the diagnostics document already reserved.
 
 ### Changed
 
@@ -302,12 +349,23 @@ No release has been published yet. Every change so far is listed under
   Typst emitter proves are marked `IMPLEMENTED`.
 - The requirements `ASSET-001` to `ASSET-014`, `ASSET-016` to `ASSET-018`,
   `ASSET-020`, `API-031`, `DIAG-021`, and `TEST-036` that the asset layer
-  proves are marked `IMPLEMENTED`. The requirement `ASSET-015`, which the
-  compiler adapter proves, stays `CONFIRMED`.
+  proves are marked `IMPLEMENTED`.
+- The requirements `COMP-001` to `COMP-022`, `API-008`, `API-012`, `API-013`,
+  `API-014`, `API-023`, `API-032`, `DIAG-007`, `DIAG-008`, `DIAG-022`,
+  `TEST-021`, `TEST-022`, `TEST-037`, and `ASSET-015` that the compiler
+  adapter proves are marked `IMPLEMENTED`.
 - The emitter document states that the emitter is implemented in both SDKs, and
   it names the rules of the monospace span and of the list markers.
 - The assets document states that the asset layer is implemented in both SDKs,
   and it names the details of the codes of the family `TYPCAST-IO-*`.
+- The compiler document states that the compiler adapter is implemented in both
+  SDKs, and it names the command of the compilation and the rules of the
+  workspace.
+- The diagnostics document names the details of the codes of the compiler
+  adapter.
+- The SDK API document names the behavior of `compile_pdf()` and `write_pdf()`
+  and of `compilePdf()` and `writePdf()`, and it names the fields of the
+  compile result.
 - The SDK API document names the behavior of `resolve_assets()` and
   `resolveAssets()` and of `stage_assets()` and `stageAssets()`.
 - The node catalog states that a plus at the start of a line is escaped like a

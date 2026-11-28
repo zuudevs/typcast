@@ -78,6 +78,8 @@ export const CODE_ROOT_SHAPE = "TYPCAST-IR-0004";
 
 // Configuration codes.
 export const CODE_INVALID_ASSET_ROOT = "TYPCAST-CONFIG-0001";
+export const CODE_INVALID_TIMEOUT = "TYPCAST-CONFIG-0002";
+export const CODE_INVALID_COMPILER_PATH = "TYPCAST-CONFIG-0003";
 export const CODE_INVALID_RAW_LIMIT = "TYPCAST-CONFIG-0004";
 
 // Schema codes. The family names the validation of an instance against the
@@ -98,6 +100,14 @@ export const CODE_ASSET_UNSAFE_PATH = "TYPCAST-IO-0003";
 export const CODE_ASSET_UNREADABLE = "TYPCAST-IO-0004";
 export const CODE_OUTPUT_NOT_WRITTEN = "TYPCAST-IO-0005";
 export const CODE_ASSET_SPECIAL_FILE = "TYPCAST-IO-0006";
+
+// Compiler codes. The family names the invocation of the Typst compiler.
+export const CODE_COMPILER_NOT_FOUND = "TYPCAST-COMPILER-0001";
+export const CODE_COMPILER_UNSUPPORTED = "TYPCAST-COMPILER-0002";
+export const CODE_COMPILER_TIMEOUT = "TYPCAST-COMPILER-0003";
+export const CODE_COMPILER_FAILED = "TYPCAST-COMPILER-0004";
+export const CODE_COMPILER_INVALID_OUTPUT = "TYPCAST-COMPILER-0005";
+export const CODE_COMPILER_BAD_VERSION = "TYPCAST-COMPILER-0006";
 
 /** The number of characters of a value that the message of a diagnostic shows. */
 export const MAX_DIAGNOSTIC_VALUE_LENGTH = 64;
@@ -242,6 +252,13 @@ export class ConfigError extends TypcastError {
 export class AssetError extends TypcastError {
   constructor(message: string, diagnostics: readonly Diagnostic[] = []) {
     super(message, diagnostics, "AssetError");
+  }
+}
+
+/** Raised when the compiler is missing, unsupported, times out, or fails. */
+export class CompileError extends TypcastError {
+  constructor(message: string, diagnostics: readonly Diagnostic[] = []) {
+    super(message, diagnostics, "CompileError");
   }
 }
 
@@ -415,6 +432,45 @@ export function throwIo(
   details: Readonly<Record<string, unknown>> = {},
 ): never {
   throw new AssetError(message, [ioDiagnostic(code, message, path, details)]);
+}
+
+/**
+ * Builds the diagnostic of a failure of the compiler adapter.
+ *
+ * A warning of the compiler uses the same family as an error, and the
+ * severity of the diagnostic tells the two apart.
+ */
+export function compilerDiagnostic(
+  code: string,
+  message: string,
+  path: string | null = null,
+  details: Readonly<Record<string, unknown>> = {},
+  severity: Severity = SEVERITY_ERROR,
+  location: SourceLocation | null = null,
+): Diagnostic {
+  return Object.freeze({
+    code,
+    severity,
+    phase: PHASE_COMPILER,
+    message,
+    path,
+    location,
+    details: Object.freeze({ ...details }),
+    cause: null,
+  });
+}
+
+/** Raises a compiler error that carries a single diagnostic. */
+export function throwCompiler(
+  code: string,
+  message: string,
+  path: string | null = null,
+  details: Readonly<Record<string, unknown>> = {},
+  location: SourceLocation | null = null,
+): never {
+  throw new CompileError(message, [
+    compilerDiagnostic(code, message, path, details, SEVERITY_ERROR, location),
+  ]);
 }
 
 /** Raises a serialization error that carries a single diagnostic. */

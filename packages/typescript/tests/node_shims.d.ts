@@ -44,7 +44,13 @@ declare module "node:path" {
   export const sep: string;
 }
 
+declare module "node:url" {
+  export function fileURLToPath(url: string | URL): string;
+}
+
 declare const process: {
   cwd(): string;
   exit(code?: number): never;
+  readonly platform: string;
+  readonly env: Record<string, string | undefined>;
 };
