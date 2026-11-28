@@ -15,8 +15,8 @@ compiler integration, and package installation.
 
 | Area | Current state |
 |---|---|
-| Test targets | Thirty-three hand-written test targets: `//tools/codegen/tests:unit_tests`, `//tools/schemagen/tests:unit_tests`, `//tools/publish/tests:publish_tests`, `//scripts/tests:version_tests`, `//scripts/tests:release_tests`, `//scripts/tests:release_flow_tests`, `//scripts/tests:repository_tests`, `//scripts/tests:docs_tests`, `//scripts/tests:link_tests`, `//scripts:docs_checks`, `//specs/schemas:schema_tests`, `//specs/schemas:release_tag_tests`, `//packages/python/tests:model_tests`, `//packages/python/tests:validation_tests`, `//packages/python/tests:builder_tests`, `//packages/python/tests:schema_tests`, `//packages/python/tests:emitter_tests`, `//packages/typescript:model_test_run`, `//packages/typescript:validation_test_run`, `//packages/typescript:builder_test_run`, `//packages/typescript:schema_test_run`, `//packages/typescript:emitter_test_run`, `//tests/contract:contract_py`, `//tests/contract:contract_ts_test`, `//tests/contract:validation_py`, `//tests/contract:validation_ts_test`, `//tests/contract:builder_py`, `//tests/contract:builder_ts_test`, `//tests/contract:schema_py`, `//tests/contract:schema_ts_test`, `//tests/contract:typst_py`, `//tests/contract:typst_ts_test`, and `//tests/schema:schema_py`. The TypeScript toolchain adds ten generated type-check targets. |
-| Test cases | Sixteen generator cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, one documentation check, one schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, and 4 schema stage cases. |
+| Test targets | Thirty-seven hand-written test targets: `//tools/codegen/tests:unit_tests`, `//tools/schemagen/tests:unit_tests`, `//tools/publish/tests:publish_tests`, `//scripts/tests:version_tests`, `//scripts/tests:release_tests`, `//scripts/tests:release_flow_tests`, `//scripts/tests:repository_tests`, `//scripts/tests:docs_tests`, `//scripts/tests:link_tests`, `//scripts:docs_checks`, `//specs/schemas:schema_tests`, `//specs/schemas:release_tag_tests`, `//packages/python/tests:model_tests`, `//packages/python/tests:validation_tests`, `//packages/python/tests:builder_tests`, `//packages/python/tests:schema_tests`, `//packages/python/tests:emitter_tests`, `//packages/python/tests:asset_tests`, `//packages/typescript:model_test_run`, `//packages/typescript:validation_test_run`, `//packages/typescript:builder_test_run`, `//packages/typescript:schema_test_run`, `//packages/typescript:emitter_test_run`, `//packages/typescript:asset_test_run`, `//tests/contract:contract_py`, `//tests/contract:contract_ts_test`, `//tests/contract:validation_py`, `//tests/contract:validation_ts_test`, `//tests/contract:builder_py`, `//tests/contract:builder_ts_test`, `//tests/contract:schema_py`, `//tests/contract:schema_ts_test`, `//tests/contract:typst_py`, `//tests/contract:typst_ts_test`, `//tests/contract:assets_py`, `//tests/contract:assets_ts_test`, and `//tests/schema:schema_py`. The TypeScript toolchain adds twelve generated type-check targets. |
+| Test cases | Sixteen generator cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, one documentation check, one schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, and 4 schema stage cases. |
 | Schema tests | `//specs/schemas:schema_tests` validates the built bundle. The validation of a schema document against the meta-schema is missing. The instance validation against the contract is implemented in the two SDKs. |
 | Release tag tests | `//specs/schemas:release_tag_tests` covers the release tag pattern of the contract, so that the contract and the publisher agree on what a release tag is. |
 | Publisher tests | `//tools/publish/tests:publish_tests` covers the publisher, the published identity of the built bundle, the resolution of the versioned raw URLs, and the deterministic archive. |
@@ -37,7 +37,9 @@ compiler integration, and package installation.
 | Schema stage | `//tests/schema:schema_py` walks the whole embedded contract of the Python SDK and reports a keyword that the validator does not implement, and it checks every valid document fixture and every canonical document of the builder against the contract. |
 | Emitter tests | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run` cover the shape of the output, the page setup, the metadata, the block forms, the escaping rules, the list markers, the raw text of a monospace span, and the diagnostics that the emitter reports. |
 | Golden `.typ` tests | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test` compare the output of both SDKs with the golden files under `tests/fixtures/expected/`, so a drift in either SDK fails one of the two targets. |
-| Parity tests | The serialization parity of the document IR and the diagnostic parity of the validation engine are covered by the contract runners. The `.typ` parity is covered by the two emitter contract runners, which compare their output with the same golden file. |
+| Asset tests | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run` cover the rules of the paths, the resolution of the root, the resolution of the files, the links, the limits, the copy into the workspace, and the diagnostics that the asset layer reports. |
+| Asset contract tests | `//tests/contract:assets_py` and `//tests/contract:assets_ts_test` read the same asset fixtures and the same manifest, so a drift in the resolution or in the diagnostics of either SDK fails one of the two targets. |
+| Parity tests | The serialization parity of the document IR and the diagnostic parity of the validation engine are covered by the contract runners. The `.typ` parity is covered by the two emitter contract runners, which compare their output with the same golden file. The asset parity is covered by the two asset contract runners, which compare their resolution and their diagnostics with the same manifest. |
 | Compiler integration | None. |
 | Install tests | None. |
 | CI | The pull request and main lanes run the build, the test lane, the clean checkout build, and the documentation gate on Windows and Linux. |
@@ -191,6 +193,20 @@ tests/
         missing-metadata.json
         metadata-not-an-object.json
         ...
+    expected/
+      minimal.typ
+      full.typ
+      ...
+    assets/
+      manifest.json
+      root/
+        figures/
+          revenue.png
+          chart.png
+        modules/
+          report.typ
+          format.typ
+        notes.txt
   contract/
     BUILD.bazel
     contract.test.mts
@@ -202,13 +218,18 @@ tests/
     test_builder.py
     schema.test.mts
     test_schema.py
+    typst.test.mts
+    test_typst.py
+    assets.test.mts
+    test_assets.py
   schema/
     BUILD.bazel
     test_schema.py
 ```
 
-The `expected/` directory and the `integration/` directory are reserved for
-the golden `.typ` files and for the compiler tests. They do not exist yet.
+The `expected/` directory holds the golden `.typ` files of the emitter, and the
+`integration/` directory is reserved for the compiler tests. It does not exist
+yet.
 
 The `manifest.json` of the fixture directory is the index of the fixtures. It
 names the valid fixtures and the negative fixtures, and every negative fixture
@@ -272,9 +293,20 @@ the manifest names, in the order the validator reports them. The manifest names
 the code, the path, the message, and the details of every diagnostic, so a
 drift in the wording of a validator fails the contract tests.
 
+The asset fixtures live in `tests/fixtures/assets/`, and their manifest
+describes the contract of the asset layer. The directory holds the root of the
+assets and the files that the cases name. A case names the references of a
+document, and it names either the files that the layer must resolve or the
+diagnostic that the layer must report. The manifest names the code, the path,
+the message, and the details of every diagnostic, so a drift in the rules of the
+path or in the wording of a diagnostic fails the contract tests. The runners
+copy the root into a temporary directory, because the tree of the runfiles
+holds a link for every file and the layer rejects a link that points outside
+the root.
+
 The fixtures carry the paths of the document IR, such as `modules/report.typ`.
 The rules of the path normalization and of the Windows path input belong to the
-asset layer, which is not implemented yet.
+asset layer, and they are covered by the asset fixtures.
 
 ## Golden files
 
@@ -330,7 +362,12 @@ the diagnostic details of every negative fixture. The `.typ` part of the rule is
 implemented as well: `//tests/contract:typst_py` and
 `//tests/contract:typst_ts_test` read the same document fixtures and the same
 golden files, emit the source with the emitter of their own SDK, and compare
-their output with the golden file byte for byte.
+their output with the golden file byte for byte. The asset part of the rule is
+implemented as well: `//tests/contract:assets_py` and
+`//tests/contract:assets_ts_test` read the same asset fixtures and the same
+manifest, resolve the files of every case with the layer of their own SDK, and
+compare the diagnostic code, the diagnostic path, the diagnostic message, and
+the diagnostic details of every case that must fail.
 
 ## Compiler integration
 
@@ -451,6 +488,7 @@ threshold may be added in a later minor version once the suite stabilizes.
 | TEST-033 | The validation fixtures MUST be shared by both SDKs, and the validation contract runners MUST compare the diagnostics of every negative validation fixture, in the order the engine reports them. | IMPLEMENTED | `//tests/contract:validation_py` and `//tests/contract:validation_ts_test`; the fixtures under `tests/fixtures/validation/` and the manifest that names the diagnostics of every negative fixture. |
 | TEST-034 | The schema fixtures MUST be shared by both SDKs, and the schema contract runners MUST compare the diagnostics of every negative schema fixture, in the order the validator reports them. | IMPLEMENTED | `//tests/contract:schema_py` and `//tests/contract:schema_ts_test`; the fixtures under `tests/fixtures/schema/` and the manifest that names the diagnostics of every negative fixture, and the stage `//tests/schema:schema_py`, which walks the whole embedded contract. |
 | TEST-035 | The golden Typst files MUST be shared by both SDKs, and every valid document fixture MUST have one. | IMPLEMENTED | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`; the golden files under `tests/fixtures/expected/`, one for every valid document fixture of the manifest under `tests/fixtures/documents/`. |
+| TEST-036 | The asset fixtures MUST be shared by both SDKs, and the asset contract runners MUST compare the resolved files and the diagnostics of every asset fixture. | IMPLEMENTED | `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`; the fixtures under `tests/fixtures/assets/` and the manifest that names the cases and the diagnostics of every case that must fail. |
 
 ## Open questions
 
@@ -467,5 +505,7 @@ threshold may be added in a later minor version once the suite stabilizes.
 - [Document IR](../specifications/document-ir.md)
 - [Diagnostics](../specifications/diagnostics.md)
 - [Emitter](../specifications/emitter.md)
+- [Assets](../specifications/assets.md)
 - [ADR-0019](../decisions/ADR-0019-test-and-benchmark-policy.md)
 - [ADR-0028](../decisions/ADR-0028-typst-emitter.md)
+- [ADR-0029](../decisions/ADR-0029-asset-layer.md)

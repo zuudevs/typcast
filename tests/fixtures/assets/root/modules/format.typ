@@ -1,0 +1,1 @@
+#let currency = 1

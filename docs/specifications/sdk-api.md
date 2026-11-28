@@ -291,6 +291,41 @@ Behavior:
 - A value that the emitter cannot represent raises `EmitError` with one
   diagnostic of the family `TYPCAST-EMIT-*` and the phase `emit`.
 
+## Asset layer
+
+The asset layer resolves the images and the modules that a document names
+against an explicit root, and it copies them into a workspace that mirrors their
+relative paths. The decision is recorded in ADR-0029.
+
+| Operation | Python | TypeScript |
+|---|---|---|
+| Resolve the assets | `resolve_assets(document, config)` | `resolveAssets(document, options)` |
+| Copy the assets | `stage_assets(plan, destination)` | `stageAssets(plan, destination)` |
+| The configuration | `AssetConfig(asset_root=...)` | `AssetOptions { assetRoot }` |
+
+Behavior:
+
+- The root is explicit. The layer never infers it from the working directory
+  and never reads it from the document. The configuration is passed per call,
+  and it is never stored in the document.
+- The function returns a plan that holds the absolute real path of the root and
+  the resolved files. The blocks come before the modules, and the order of the
+  plan is the order of the document.
+- A path that breaks a rule of `specifications/assets.md` raises `AssetError`
+  with one diagnostic of the family `TYPCAST-IO-*` and the phase `io`. The
+  `path` of the diagnostic is the JSON Pointer of the node that holds the path.
+- A root that is missing, that is not a directory, or that the process cannot
+  read raises `ConfigError` with `TYPCAST-CONFIG-0001` and the path
+  `/asset_root`.
+- An argument of a type that the API cannot use raises `ApiUsageError` with
+  `TYPCAST-API-0001`. The path of the argument names it: `/document`,
+  `/config`, `/asset_root`, `/plan`, or `/destination`.
+- The staging copies the files of the plan into the workspace and mirrors their
+  relative paths. The workspace is created when it does not exist, and the
+  layer copies the referenced files only.
+- The layer invokes no compiler and removes no workspace. The compiler adapter
+  does both.
+
 ## Schema validation
 
 The schema contract of the project is the normative data contract of the
@@ -382,6 +417,8 @@ value of exactly the limit is valid. The same configuration is the argument of
 
 The asset root, the compiler path, the timeout, and the flag that allows an
 unsupported Typst version arrive with the asset layer and the compiler adapter.
+The asset layer has arrived, and it takes the asset root as the configuration
+of its call. The compiler path and the timeout arrive with the compiler adapter.
 The asset root is required for compilation when the document contains images or
 modules. It is not required to construct, to validate, or to serialize a
 document.
@@ -483,6 +520,7 @@ collection. A single error may carry multiple diagnostics.
 | API-028 | `build()` MUST take the validation configuration per call, MUST apply its raw size limit to the validation run of the build, and MUST NOT store it in the document; a configuration that is not a configuration object MUST raise `ApiUsageError` with `TYPCAST-API-0001` and the path `/build`. | IMPLEMENTED | `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run`; the configuration cases of both SDKs, and the fixtures of `//tests/contract:builder_py` and `//tests/contract:builder_ts_test`. |
 | API-029 | Each SDK MUST expose `validate_schema(value)` and `validateSchema(value)` and the method `Document.validate_schema()` and `Document.validateSchema()`, MUST report every rule that the value breaks without raising, and MUST keep the check separate from the reader and from the semantic engine. | IMPLEMENTED | `//packages/python/tests:schema_tests` and `//packages/typescript:schema_test_run`; the cases of both SDKs, and the fixtures of `//tests/contract:schema_py` and `//tests/contract:schema_ts_test`. |
 | API-030 | Each SDK MUST expose `to_typst(config=None)` and `toTypst(options?)` on the document, MUST return the Typst source of the document as a string, MUST validate the document again before the emission, MUST raise `ValidationError` on error diagnostics, MUST NOT read assets or invoke the compiler, and MUST NOT store the configuration in the document. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the cases of both SDKs, and the runners `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`. |
+| API-031 | Each SDK MUST expose `resolve_assets(document, config)` and `resolveAssets(document, options)` and `stage_assets(plan, destination)` and `stageAssets(plan, destination)`, MUST take the asset root per call, MUST NOT store it in the document, MUST raise `AssetError` for a path that breaks a rule of the assets specification, and MUST copy the referenced files into a workspace that mirrors their relative paths. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the cases of both SDKs, and the runners `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
 
 ## Open questions
 
@@ -505,3 +543,4 @@ collection. A single error may carry multiple diagnostics.
 - [ADR-0026](../decisions/ADR-0026-semantic-validation-engine-configuration-and-build.md)
 - [ADR-0027](../decisions/ADR-0027-instance-validation-against-the-json-schema-contract.md)
 - [ADR-0028](../decisions/ADR-0028-typst-emitter.md)
+- [ADR-0029](../decisions/ADR-0029-asset-layer.md)

@@ -91,9 +91,28 @@ js_library(
     ],
 )
 
+# The shared asset fixtures. Both SDKs read the same files, so the manifest
+# and the asset root it names are the single source of truth of the
+# cross-language asset contract tests.
+filegroup(
+    name = "asset_documents",
+    srcs = glob([
+        "assets/**/*.json",
+        "assets/root/**",
+    ]),
+)
+
+js_library(
+    name = "asset_fixtures",
+    srcs = [
+        ":asset_documents",
+    ],
+)
+
 exports_files([
     "documents/manifest.json",
     "validation/manifest.json",
     "builder/manifest.json",
     "schema/manifest.json",
+    "assets/manifest.json",
 ])

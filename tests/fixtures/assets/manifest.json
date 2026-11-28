@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "description": "Shared asset fixtures. Both SDKs read this manifest and the files it names. The root holds the files that the cases reference, every case names the references of a document, and a case names either the files that the layer must resolve or the diagnostic that the layer must report.",
+  "root": "root",
+  "files": [
+    {
+      "path": "figures/revenue.png",
+      "size": 12
+    },
+    {
+      "path": "figures/chart.png",
+      "size": 11
+    },
+    {
+      "path": "modules/report.typ",
+      "size": 15
+    },
+    {
+      "path": "modules/format.typ",
+      "size": 17
+    },
+    {
+      "path": "notes.txt",
+      "size": 5
+    }
+  ],
+  "cases": [
+    {
+      "name": "image-and-module",
+      "references": [
+        {
+          "path": "figures/revenue.png",
+          "kind": "image"
+        },
+        {
+          "path": "modules/report.typ",
+          "kind": "module"
+        }
+      ],
+      "assets": [
+        {
+          "path": "figures/revenue.png",
+          "kind": "image",
+          "size": 12
+        },
+        {
+          "path": "modules/report.typ",
+          "kind": "module",
+          "size": 15
+        }
+      ]
+    },
+    {
+      "name": "module-order",
+      "references": [
+        {
+          "path": "modules/report.typ",
+          "kind": "module"
+        },
+        {
+          "path": "modules/format.typ",
+          "kind": "module"
+        }
+      ],
+      "assets": [
+        {
+          "path": "modules/report.typ",
+          "kind": "module",
+          "size": 15
+        },
+        {
+          "path": "modules/format.typ",
+          "kind": "module",
+          "size": 17
+        }
+      ]
+    },
+    {
+      "name": "duplicate-path",
+      "references": [
+        {
+          "path": "figures/revenue.png",
+          "kind": "image"
+        },
+        {
+          "path": "figures/revenue.png",
+          "kind": "image"
+        }
+      ],
+      "assets": [
+        {
+          "path": "figures/revenue.png",
+          "kind": "image",
+          "size": 12
+        }
+      ]
+    },
+    {
+      "name": "windows-separator",
+      "references": [
+        {
+          "path": "figures\\revenue.png",
+          "kind": "image"
+        }
+      ],
+      "assets": [
+        {
+          "path": "figures/revenue.png",
+          "kind": "image",
+          "size": 12
+        }
+      ]
+    },
+    {
+      "name": "missing-image",
+      "references": [
+        {
+          "path": "figures/missing.png",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0001",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' names the file 'figures/missing.png', which does not exist.",
+        "details": {
+          "path": "figures/missing.png"
+        }
+      }
+    },
+    {
+      "name": "directory-image",
+      "references": [
+        {
+          "path": "figures",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0006",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' names the file 'figures', which is not a regular file.",
+        "details": {
+          "path": "figures"
+        }
+      }
+    },
+    {
+      "name": "absolute-path",
+      "references": [
+        {
+          "path": "/etc/passwd",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0003",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' must be a relative path, got an absolute path.",
+        "details": {
+          "reason": "absolute",
+          "value": "/etc/passwd"
+        }
+      }
+    },
+    {
+      "name": "windows-path",
+      "references": [
+        {
+          "path": "C:\\reports\\a.png",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0003",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' must be a relative path, got an absolute path.",
+        "details": {
+          "reason": "absolute",
+          "value": "C:\\reports\\a.png"
+        }
+      }
+    },
+    {
+      "name": "remote-path",
+      "references": [
+        {
+          "path": "https://example.com/a.png",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0003",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' must be a relative path, got a URI.",
+        "details": {
+          "reason": "uri",
+          "value": "https://example.com/a.png"
+        }
+      }
+    },
+    {
+      "name": "traversal-path",
+      "references": [
+        {
+          "path": "../secret.png",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0002",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' must not hold a '..' segment.",
+        "details": {
+          "reason": "traversal",
+          "value": "../secret.png"
+        }
+      }
+    },
+    {
+      "name": "dot-segment",
+      "references": [
+        {
+          "path": "figures/./revenue.png",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0003",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' must not hold a '.' segment.",
+        "details": {
+          "reason": "dot_segment",
+          "value": "figures/./revenue.png"
+        }
+      }
+    },
+    {
+      "name": "empty-segment",
+      "references": [
+        {
+          "path": "figures//revenue.png",
+          "kind": "image"
+        }
+      ],
+      "error": {
+        "code": "TYPCAST-IO-0003",
+        "path": "/contents/0/path",
+        "message": "'/contents/0/path' must not hold an empty segment.",
+        "details": {
+          "reason": "empty_segment",
+          "value": "figures//revenue.png"
+        }
+      }
+    }
+  ]
+}

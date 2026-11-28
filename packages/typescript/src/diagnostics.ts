@@ -77,6 +77,7 @@ export const CODE_NOT_SERIALIZABLE = "TYPCAST-IR-0003";
 export const CODE_ROOT_SHAPE = "TYPCAST-IR-0004";
 
 // Configuration codes.
+export const CODE_INVALID_ASSET_ROOT = "TYPCAST-CONFIG-0001";
 export const CODE_INVALID_RAW_LIMIT = "TYPCAST-CONFIG-0004";
 
 // Schema codes. The family names the validation of an instance against the
@@ -88,6 +89,15 @@ export const CODE_SCHEMA_UNSUPPORTED_KEYWORD = "TYPCAST-SCH-0002";
 export const CODE_EMIT_INVARIANT = "TYPCAST-EMIT-0001";
 export const CODE_EMIT_UNKNOWN_TYPE = "TYPCAST-EMIT-0002";
 export const CODE_EMIT_UNSAFE_VALUE = "TYPCAST-EMIT-0003";
+
+// IO codes. The family names the resolution of the assets of a document and
+// the writing of the files that the compilation needs.
+export const CODE_ASSET_NOT_FOUND = "TYPCAST-IO-0001";
+export const CODE_ASSET_TRAVERSAL = "TYPCAST-IO-0002";
+export const CODE_ASSET_UNSAFE_PATH = "TYPCAST-IO-0003";
+export const CODE_ASSET_UNREADABLE = "TYPCAST-IO-0004";
+export const CODE_OUTPUT_NOT_WRITTEN = "TYPCAST-IO-0005";
+export const CODE_ASSET_SPECIAL_FILE = "TYPCAST-IO-0006";
 
 /** The number of characters of a value that the message of a diagnostic shows. */
 export const MAX_DIAGNOSTIC_VALUE_LENGTH = 64;
@@ -225,6 +235,13 @@ export class EmitError extends TypcastError {
 export class ConfigError extends TypcastError {
   constructor(message: string, diagnostics: readonly Diagnostic[] = []) {
     super(message, diagnostics, "ConfigError");
+  }
+}
+
+/** Raised when an asset cannot be resolved, read, or written. */
+export class AssetError extends TypcastError {
+  constructor(message: string, diagnostics: readonly Diagnostic[] = []) {
+    super(message, diagnostics, "AssetError");
   }
 }
 
@@ -369,6 +386,35 @@ export function throwEmit(
   throw new EmitError(message, [
     emitDiagnostic(code, message, path, details),
   ]);
+}
+
+/** Builds the diagnostic of a failure of the asset layer. */
+export function ioDiagnostic(
+  code: string,
+  message: string,
+  path: string | null = null,
+  details: Readonly<Record<string, unknown>> = {},
+): Diagnostic {
+  return Object.freeze({
+    code,
+    severity: SEVERITY_ERROR,
+    phase: PHASE_IO,
+    message,
+    path,
+    location: null,
+    details: Object.freeze({ ...details }),
+    cause: null,
+  });
+}
+
+/** Raises an asset error that carries a single diagnostic. */
+export function throwIo(
+  code: string,
+  message: string,
+  path: string | null = null,
+  details: Readonly<Record<string, unknown>> = {},
+): never {
+  throw new AssetError(message, [ioDiagnostic(code, message, path, details)]);
 }
 
 /** Raises a serialization error that carries a single diagnostic. */
