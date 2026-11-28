@@ -189,6 +189,17 @@ export function emitTypst(
     const all: readonly Diagnostic[] = [first, ...rest];
     throw new ValidationError(first.message, all);
   }
+  return emitSource(document);
+}
+
+/**
+ * Returns the Typst source of a document without validating it.
+ *
+ * The function is the second half of `emitTypst`, and the compiler adapter
+ * calls it after it validated the document itself. The Python SDK applies
+ * the same rule.
+ */
+export function emitSource(document: Document): string {
   return new Emitter(document).emit();
 }
 

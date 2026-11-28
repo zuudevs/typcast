@@ -402,3 +402,74 @@ py_test(
         "//packages/python:typcast",
     ],
 )
+
+# The TypeScript compiler contract runner. It reads the shared compiler
+# manifest, so it depends on the fixture filegroup, on the fake compiler, and
+# on the TypeScript SDK. The runner uses the `.mts` extension, so TypeScript
+# classifies it as an ECMAScript module without a `package.json` next to it,
+# and Node runs the emitted `.mjs` as an ECMAScript module in every sandbox.
+ts_project(
+    name = "compiler_ts",
+    srcs = [
+        "compiler.test.mts",
+        "node_shims.d.ts",
+    ],
+    tsconfig = {
+        "compilerOptions": {
+            "target": "ES2022",
+            "module": "NodeNext",
+            "moduleResolution": "NodeNext",
+            "strict": True,
+            "noImplicitOverride": True,
+            "noUncheckedIndexedAccess": True,
+            "exactOptionalPropertyTypes": True,
+            "forceConsistentCasingInFileNames": True,
+            "verbatimModuleSyntax": True,
+            "skipLibCheck": True,
+            "declaration": False,
+            "types": [],
+        },
+    },
+    transpiler = "tsc",
+    deps = [
+        "//packages/typescript:typcast",
+    ],
+)
+
+# The runner needs the compiled SDK and the manifest of the package in its
+# runfiles, for the same reason as the contract runner above. The fake
+# compiler starts a Python process on every invocation, so the target needs
+# more time than a unit test of the SDK.
+js_test(
+    name = "compiler_ts_test",
+    entry_point = ":compiler_ts",
+    data = [
+        "//packages/typescript:package.json",
+        "//packages/typescript:typcast",
+        "//tests/compiler:fake_typst",
+        "//tests/fixtures:compiler_fixtures",
+    ],
+    no_copy_to_bin = [
+        "//packages/typescript:package.json",
+        "//tests/compiler:fake_typst.py",
+    ],
+    timeout = "moderate",
+)
+
+# The Python compiler contract runner. It reads the same shared compiler
+# manifest and the same fake compiler as the TypeScript runner.
+py_test(
+    name = "compiler_py",
+    size = "medium",
+    srcs = [
+        "test_compiler.py",
+    ],
+    main = "test_compiler.py",
+    data = [
+        "//tests/compiler:fake_typst",
+        "//tests/fixtures:compiler_documents",
+    ],
+    deps = [
+        "//packages/python:typcast",
+    ],
+)

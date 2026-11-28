@@ -21,6 +21,7 @@ __all__ = [
     "EmitError",
     "ConfigError",
     "AssetError",
+    "CompileError",
     "safe_text",
     "safe_value",
     "MAX_DIAGNOSTIC_VALUE_LENGTH",
@@ -65,14 +66,24 @@ __all__ = [
     "CODE_OUTPUT_NOT_WRITTEN",
     "CODE_ASSET_SPECIAL_FILE",
     "CODE_INVALID_ASSET_ROOT",
+    "CODE_INVALID_TIMEOUT",
+    "CODE_INVALID_COMPILER_PATH",
+    "CODE_COMPILER_NOT_FOUND",
+    "CODE_COMPILER_UNSUPPORTED",
+    "CODE_COMPILER_TIMEOUT",
+    "CODE_COMPILER_FAILED",
+    "CODE_COMPILER_INVALID_OUTPUT",
+    "CODE_COMPILER_BAD_VERSION",
     "api_diagnostic",
     "config_diagnostic",
     "emit_diagnostic",
     "io_diagnostic",
+    "compiler_diagnostic",
     "raise_api",
     "raise_config",
     "raise_emit",
     "raise_io",
+    "raise_compiler",
 ]
 
 
@@ -119,6 +130,8 @@ CODE_ROOT_SHAPE = "TYPCAST-IR-0004"
 
 # Configuration codes.
 CODE_INVALID_ASSET_ROOT = "TYPCAST-CONFIG-0001"
+CODE_INVALID_TIMEOUT = "TYPCAST-CONFIG-0002"
+CODE_INVALID_COMPILER_PATH = "TYPCAST-CONFIG-0003"
 CODE_INVALID_RAW_LIMIT = "TYPCAST-CONFIG-0004"
 
 # Schema codes. The family names the validation of an instance against the
@@ -139,6 +152,14 @@ CODE_ASSET_UNSAFE_PATH = "TYPCAST-IO-0003"
 CODE_ASSET_UNREADABLE = "TYPCAST-IO-0004"
 CODE_OUTPUT_NOT_WRITTEN = "TYPCAST-IO-0005"
 CODE_ASSET_SPECIAL_FILE = "TYPCAST-IO-0006"
+
+# Compiler codes. The family names the invocation of the Typst compiler.
+CODE_COMPILER_NOT_FOUND = "TYPCAST-COMPILER-0001"
+CODE_COMPILER_UNSUPPORTED = "TYPCAST-COMPILER-0002"
+CODE_COMPILER_TIMEOUT = "TYPCAST-COMPILER-0003"
+CODE_COMPILER_FAILED = "TYPCAST-COMPILER-0004"
+CODE_COMPILER_INVALID_OUTPUT = "TYPCAST-COMPILER-0005"
+CODE_COMPILER_BAD_VERSION = "TYPCAST-COMPILER-0006"
 
 
 def _freeze_mapping(value: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
@@ -309,6 +330,10 @@ class AssetError(TypcastError):
     """Raised when an asset cannot be resolved, read, or written."""
 
 
+class CompileError(TypcastError):
+    """Raised when the compiler is missing, unsupported, times out, or fails."""
+
+
 def api_diagnostic(
     code: str,
     message: str,
@@ -434,6 +459,46 @@ def raise_io(
     raise AssetError(
         message,
         (io_diagnostic(code, message, path, details),),
+    )
+
+
+def compiler_diagnostic(
+    code: str,
+    message: str,
+    path: str | None = None,
+    details: Mapping[str, Any] | None = None,
+    *,
+    severity: str = SEVERITY_ERROR,
+    location: Mapping[str, Any] | None = None,
+) -> Diagnostic:
+    """Builds the diagnostic of a failure of the compiler adapter.
+
+    A warning of the compiler uses the same family as an error, and the
+    severity of the diagnostic tells the two apart.
+    """
+    return Diagnostic(
+        code=code,
+        severity=severity,
+        phase=PHASE_COMPILER,
+        message=message,
+        path=path,
+        location=location,
+        details=details or {},
+    )
+
+
+def raise_compiler(
+    code: str,
+    message: str,
+    path: str | None = None,
+    details: Mapping[str, Any] | None = None,
+    *,
+    location: Mapping[str, Any] | None = None,
+) -> None:
+    """Raises a compiler error that carries a single diagnostic."""
+    raise CompileError(
+        message,
+        (compiler_diagnostic(code, message, path, details, location=location),),
     )
 
 

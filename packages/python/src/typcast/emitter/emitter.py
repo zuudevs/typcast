@@ -173,6 +173,16 @@ def emit_typst(document: Document, config: "TypcastConfig | None" = None) -> str
     )
     if errors:
         raise ValidationError(errors[0].message, errors)
+    return emit_source(document)
+
+
+def emit_source(document: Document) -> str:
+    """Returns the Typst source of a document without validating it.
+
+    The function is the second half of `emit_typst`, and the compiler
+    adapter calls it after it validated the document itself. The TypeScript
+    SDK applies the same rule.
+    """
     return _Emitter(document).emit()
 
 

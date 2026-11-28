@@ -70,18 +70,18 @@ root.
 
 | Check | Result |
 |---|---|
-| `bazel build //...` | Pass, 141 targets. |
-| `bazel test //...` | Pass, 49 of 49 test targets of the 61 test rules, because the twelve transitive type-check rules are tagged `manual`: 16 unittest cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, 1 documentation check, 1 schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 4 schema stage cases, and the TypeScript model, validation, builder, schema, emitter, asset, contract, and type-check targets. |
+| `bazel build //...` | Pass, 158 targets. |
+| `bazel test //...` | Pass, 55 of 55 test targets of the 69 test rules, because the fourteen transitive type-check rules are tagged `manual`: 16 unittest cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, 1 documentation check, 1 schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, 4 schema stage cases, and the TypeScript model, validation, builder, schema, emitter, asset, compiler, contract, and type-check targets. |
 | `bazel build //specs/schemas:schema_bundle` | Pass, 6 schema files. |
 | `bazel build //specs/schemas:schema_manifest` | Pass, 6 paths. |
 | `bazel build //specs/schemas:archive` | Pass, 6 members, deterministic gzip tarball. |
 | `bazel test //specs/schemas:schema_tests` | Pass, 6 bundle files, 0 violations. |
 | `bazel test //specs/schemas:release_tag_tests` | Pass, 4 cases. |
-| `bazel test //scripts:docs_checks` | Pass, 62 files, 490 requirements, and 3 workflows checked, 0 errors. |
+| `bazel test //scripts:docs_checks` | Pass, 63 files, 493 requirements, and 3 workflows checked, 0 errors. |
 | `bazel test //scripts/tests:version_tests` | Pass, 15 cases. |
 | `bazel test //scripts/tests:release_tests` | Pass, 20 cases. |
 | `bazel test //scripts/tests:release_flow_tests` | Pass, 6 cases. |
-| `bazel run //scripts:repository_checks` | Pass, 2 spec files, 76 SDK files, 13 gate files, 87 Python modules, 23 test modules, 2 toolchain files, 3 TypeScript files, 2 SDK versions, 28 decision records, 136 Bazel package files, 0 errors. |
+| `bazel run //scripts:repository_checks` | Pass, 2 spec files, 92 SDK files, 13 gate files, 97 Python modules, 25 test modules, 2 toolchain files, 3 TypeScript files, 2 SDK versions, 29 decision records, 154 Bazel package files, 0 errors. |
 | `bazel test //scripts/tests:repository_tests` | Pass, 47 cases. |
 | `bazel test //scripts/tests:docs_tests` | Pass, 32 cases. |
 | `bazel test //scripts/tests:link_tests` | Pass, 4 cases. |
@@ -112,8 +112,12 @@ root.
 | `bazel test //packages/typescript:asset_test_run` | Pass. |
 | `bazel test //tests/contract:assets_py` | Pass, 4 cases and 12 cases of the manifest. |
 | `bazel test //tests/contract:assets_ts_test` | Pass, 12 cases of the manifest. |
+| `bazel test //packages/python/tests:compiler_tests` | Pass, 22 cases. |
+| `bazel test //packages/typescript:compiler_test_run` | Pass. |
+| `bazel test //tests/contract:compiler_py` | Pass, 2 cases and 13 cases of the manifest. |
+| `bazel test //tests/contract:compiler_ts_test` | Pass, 13 cases of the manifest. |
 | `bazel run //scripts:check_links` | Pass, 4 external links checked, 0 unreachable. |
-| `bazel query "kind(rule, //...)"` | 165 rules; 61 test rules, 12 of them tagged `manual`. |
+| `bazel query "kind(rule, //...)"` | 186 rules; 69 test rules, 14 of them tagged `manual`. |
 | `--test_filter` on the unittest target | Ignored; all 16 cases run. |
 
 The schema bundle contains:

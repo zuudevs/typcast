@@ -21,14 +21,14 @@ change impact analysis.
 | Document IR | `specifications/document-ir.md` | `IR-001` to `IR-024` | Schema and contract tests. |
 | Nodes | `specifications/nodes.md` | `NODE-001` to `NODE-025` | Golden and emitter tests. |
 | Schema | `specifications/schema.md` | `SCH-001` to `SCH-024` | Schema lint and bundle tests. |
-| SDK API | `specifications/sdk-api.md` | `API-001` to `API-031` | API and parity tests. |
+| SDK API | `specifications/sdk-api.md` | `API-001` to `API-032` | API and parity tests. |
 | Emitter | `specifications/emitter.md` | `EMIT-001` to `EMIT-024` | Byte-level golden tests. |
 | Compiler | `specifications/compiler.md` | `COMP-001` to `COMP-022` | Compiler integration tests. |
-| Diagnostics | `specifications/diagnostics.md` | `DIAG-001` to `DIAG-021` | Negative and parity tests. |
+| Diagnostics | `specifications/diagnostics.md` | `DIAG-001` to `DIAG-022` | Negative and parity tests. |
 | Assets | `specifications/assets.md` | `ASSET-001` to `ASSET-020` | Path and workspace tests. |
 | Compatibility | `specifications/compatibility.md` | `COMPAT-001` to `COMPAT-019` | CI matrix. |
 | Build | `development/build.md` | `BUILD-001` to `BUILD-022` | Bazel commands. |
-| Testing | `development/testing.md` | `TEST-001` to `TEST-036` | Test inventory. |
+| Testing | `development/testing.md` | `TEST-001` to `TEST-037` | Test inventory. |
 | Benchmarking | `development/benchmarking.md` | `PERF-001` to `PERF-015` | Benchmark job. |
 | CI/CD | `development/ci-cd.md` | `CI-001` to `CI-029` | Workflow review. |
 | Release | `development/release.md` | `REL-001` to `REL-036` | Release checklist. |
@@ -43,7 +43,7 @@ change impact analysis.
 |---|---|---|
 | Typed cross-language document builder | `PRD-008`, `ARC-001`, `IR-001`, `API-001`, `API-017` | Contract and parity tests. |
 | Deterministic `.typ` output | `PRD-009`, `EMIT-001`, `EMIT-002`, `EMIT-022`, `EMIT-023`, `EMIT-024`, `API-017`, `API-030` | Byte-level golden tests. |
-| PDF through Typst | `PRD-009`, `COMP-001`, `COMP-004`, `COMP-013`, `REL-024` | Compiler integration and release review. |
+| PDF through Typst | `PRD-009`, `COMP-001`, `COMP-004`, `COMP-013`, `COMP-014`, `COMP-015`, `API-012`, `API-014`, `API-023`, `API-032`, `DIAG-007`, `DIAG-008`, `DIAG-022`, `TEST-021`, `TEST-022`, `TEST-037`, `REL-024` | Compiler integration and release review. |
 | Two-phase validation | `PRD-013`, `API-006`, `API-008`, `API-028`, `DIAG-001` | Validation and diagnostics tests. |
 | Schema contract validation | `PRD-012`, `SCH-024`, `API-029`, `DIAG-019`, `TEST-034` | Schema, instance, and contract tests. |
 | Warning handling | `DIAG-011`, `API-007`, `API-012` | Warning-policy and parity tests. |
@@ -97,6 +97,9 @@ recorded below and in the linked ADRs.
 | `API-031` | Each SDK resolves the assets of a document against an explicit root and copies them into a workspace that mirrors their relative paths, and it takes the root per call. | ADR-0029 |
 | `DIAG-021` | The asset layer reports its failures with the family `TYPCAST-IO-*` and the phase `io`, and both SDKs report the same diagnostic. | ADR-0029 |
 | `TEST-036` | The asset fixtures are shared by both SDKs, and the asset contract runners compare the resolution and the diagnostics of every fixture. | ADR-0029 |
+| `API-032` | Each SDK compiles a document with the Typst CLI in an isolated workspace, takes the compiler path, the asset root, the timeout, and the flag that allows an unsupported version per call, and raises `CompileError` for a failure of the compiler. | ADR-0030 |
+| `DIAG-022` | The compiler adapter reports its failures with the family `TYPCAST-COMPILER-*` and the phase `compiler`, keeps the raw output and the location of the compiler, and both SDKs report the same diagnostic. | ADR-0030 |
+| `TEST-037` | The compiler fixtures are shared by both SDKs, and the compiler contract runners compare the command, the workspace, and the diagnostics of every fixture. | ADR-0030 |
 | `DIAG-011` | Warnings follow the closed policy: three warning conditions, never raising, never gating a release. | ADR-0014 |
 | `ASSET-017` | Asset limits are 1024-character paths, 50 MiB per image, 10 MiB per module, 500 MiB per compilation. | ADR-0017 |
 | `COMPAT-008` | The supported Typst range is `>=0.15.0 <0.16.0`, tested with 0.15.1. | ADR-0018 |
@@ -161,7 +164,7 @@ a target for the MVP and is not yet verified in the repository.
 | `SCH-024` | Both SDKs carry the schema contract as a generated source file, validate an instance against it, report every rule that the instance breaks, and report a keyword of the contract that the validator does not implement. | `//packages/python/tests:schema_tests` and `//packages/typescript:schema_test_run`; the keyword and diagnostic cases of both SDKs, and the stage `//tests/schema:schema_py`, which walks the whole embedded contract. The embedded sources are produced by `//tools/schemagen` from the bundle of `//specs/schemas:schema_bundle`. |
 | `DOC-015` | The root `README.md` uses standard code fences and LF line endings. | Documentation validation script run on 2026-11-24. |
 | `DOC-016` | `.gitattributes` pins LF for text files and `.editorconfig` pins UTF-8, LF, final newline, and indentation. | Files present at the repository root. |
-| `DOC-021` | `scripts/validate_docs.py` validates the documents, the requirement index, the ADR index, and the schema references with the standard library only. | `//scripts:docs_checks`; 60 files, 482 requirements, and 3 workflows checked with 0 errors. |
+| `DOC-021` | `scripts/validate_docs.py` validates the documents, the requirement index, the ADR index, and the schema references with the standard library only. | `//scripts:docs_checks`; 63 files, 493 requirements, and 3 workflows checked with 0 errors. |
 | `DOC-012` | The documentation gate runs on pull requests. | The `Documentation gate` job of `.github/workflows/pr.yml`. |
 | `DOC-013` | The documentation gate runs on `main`. | The `Documentation gate` job of `.github/workflows/main.yml`. |
 | `DOC-022` | The repository gate validates the workflow files: pinned actions, declared permissions, no write access or secret in a pull request workflow, and no `pull_request_target`. | `//scripts:docs_checks`; 3 workflows checked. |
@@ -376,6 +379,41 @@ a target for the MVP and is not yet verified in the repository.
 | `TEST-002` | The fixtures under `tests/fixtures/documents/` are language-neutral JSON. | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`. |
 | `TEST-017` | Both contract runners read every valid fixture, write it back byte for byte, and read it again. | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`; the round-trip cases. |
 | `TEST-018` | The shared fixtures cover the seven block types and the seven inline span types, and the model tests serialize every type. | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the node-type case. |
+| `COMP-001` | Both adapters invoke the Typst CLI, which is the only backend of the MVP. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the command cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| `COMP-002` | Both adapters use the explicit path of the configuration when it is set, and the `typst` executable of the `PATH` otherwise. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the discovery cases of both SDKs. |
+| `COMP-003` | Neither SDK bundles nor installs Typst, and the manifests of the packages carry no dependency on it. | `packages/python/src/typcast/compiler/` and `packages/typescript/src/compiler/` hold no download and no installer; `//scripts:repository_checks`; the dependency direction check. |
+| `COMP-004` | Both adapters query the version of the compiler before the compilation. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the version cases of both SDKs. |
+| `COMP-005` | Both adapters reject a version outside the supported range, and the flag `allow_unsupported_typst` turns the rejection into a warning. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the unsupported-version cases of both SDKs, and the fixtures `unsupported_version` and `unsupported_version_allowed` of the manifest under `tests/fixtures/compiler/`. |
+| `COMP-006` | Both adapters invoke the compiler without a shell, with the arguments as an array. | `packages/python/src/typcast/compiler/process.py` and `packages/typescript/src/compiler/process.ts`; the command cases of both SDKs. |
+| `COMP-007` | Both adapters set `--root` to the workspace of the compilation. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the command cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| `COMP-008` | Both adapters pass `--diagnostic-format short` to the compiler. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the command cases of both SDKs. |
+| `COMP-009` | Both adapters apply the timeout of the call to the compilation. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the timeout cases of both SDKs. |
+| `COMP-010` | Both adapters terminate the compiler when the timeout expires. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the timeout cases of both SDKs. |
+| `COMP-011` | Both adapters report a non-zero exit with `TYPCAST-COMPILER-0004`. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the failure cases of both SDKs, and the fixtures `failed_compilation` and `raw_failure` of the manifest under `tests/fixtures/compiler/`. |
+| `COMP-012` | Both adapters report a missing or invalid output with `TYPCAST-COMPILER-0005`. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output cases of both SDKs, and the fixture `invalid_output` of the manifest under `tests/fixtures/compiler/`. |
+| `COMP-013` | Both adapters check the header of the output before they return it. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output cases of both SDKs. |
+| `COMP-014` | Both adapters copy the assets of the document into the workspace. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the asset cases of both SDKs, and the fixture `assets` of the manifest under `tests/fixtures/compiler/`. |
+| `COMP-015` | Both adapters remove the workspace after the compilation, whether it succeeded or failed. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the workspace cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| `COMP-016` | Both adapters write the output through a temporary file in the directory of the destination and rename it into place. | `packages/python/src/typcast/compiler/adapter.py` and `packages/typescript/src/compiler/adapter.ts`; the output cases of both SDKs. |
+| `COMP-017` | Both adapters leave no partial output at the requested path when the compilation fails. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the failure cases of both SDKs. |
+| `COMP-018` | Both adapters record the version that the compiler reported in the result. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the result cases of both SDKs. |
+| `COMP-019` | Both adapters parse the short output of the compiler into the location of the diagnostic. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the fixture `failed_compilation` of the manifest under `tests/fixtures/compiler/`. |
+| `COMP-020` | Both adapters keep the raw output of the compiler in the details of the diagnostic. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs. |
+| `COMP-021` | Both adapters point the package cache at the workspace and open no socket. | The command cases of both SDKs, and the file `packages/python/src/typcast/compiler/process.py` and `packages/typescript/src/compiler/process.ts`, which import no network API. |
+| `COMP-022` | Neither adapter retries a failed compilation. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the failure cases of both SDKs, which count one invocation of the compiler. |
+| `API-008` | Both adapters validate the document again before the compilation, and raise `ValidationError` on error diagnostics. | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the validation cases of both SDKs, and `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the validation case of both SDKs. |
+| `API-012` | Both adapters return a `CompileResult` with the PDF, the path, the diagnostics, the compiler version, and the duration. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the result cases of both SDKs. |
+| `API-013` | Both adapters return the bytes of the PDF when no path is named, and write the PDF when a path is named. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output cases of both SDKs. |
+| `API-014` | Both adapters write the PDF atomically and leave no partial output on failure. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output and failure cases of both SDKs. |
+| `API-023` | Both adapters require the asset root only for a compilation that needs assets. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the asset cases of both SDKs, and the fixtures `assets` and `missing_asset_root` of the manifest under `tests/fixtures/compiler/`. |
+| `API-032` | Both package roots expose `compile_pdf()` and `write_pdf()` and `compilePdf()` and `writePdf()`, take the compiler path, the asset root, the timeout, and the flag that allows an unsupported version per call, store no configuration in the document, validate the document again, and raise `CompileError` for a failure of the compiler. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| `DIAG-007` | Both adapters keep the raw output of the compiler in `details.raw`. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the fixtures `failed_compilation` and `raw_failure` of the manifest under `tests/fixtures/compiler/`. |
+| `DIAG-008` | Both adapters report the file, the line, and the column of a diagnostic of the compiler that it can parse. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the fixture `failed_compilation` of the manifest under `tests/fixtures/compiler/`. |
+| `DIAG-022` | Both adapters report the failures of the compiler with the family `TYPCAST-COMPILER-*` and the phase `compiler`, and the contract runners compare the code, the path, the severity, the message, and the location of every fixture. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the diagnostic cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| `TEST-021` | The tests cover the timeout of the compilation and the compiler that was not found. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the timeout and missing-compiler cases of both SDKs, and the fixtures `timeout` and `missing_compiler` of the manifest under `tests/fixtures/compiler/`. |
+| `TEST-022` | The tests cover the cleanup of a partial output. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output and failure cases of both SDKs. |
+| `TEST-037` | The compiler fixtures are shared by both SDKs, and the compiler contract runners compare the command, the workspace, and the diagnostics of every fixture. | `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`; the fixtures under `tests/fixtures/compiler/`, the manifest that names the cases, and the fake compiler under `tests/compiler/`. |
+| `ASSET-015` | Both adapters remove the workspace of a compilation, so no asset of a compilation stays behind. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the workspace cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
 
 ## Traceability rules
 

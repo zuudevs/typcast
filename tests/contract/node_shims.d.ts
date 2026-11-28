@@ -32,6 +32,7 @@ declare module "node:fs" {
     options: { readonly recursive: boolean },
   ): void;
   export function copyFileSync(source: string, destination: string): void;
+  export function writeFileSync(path: string, data: string): void;
   export function mkdtempSync(prefix: string): string;
   export function rmSync(
     path: string,
@@ -45,6 +46,7 @@ declare module "node:os" {
 
 declare module "node:path" {
   export function dirname(path: string): string;
+  export function basename(path: string): string;
   export function join(...parts: string[]): string;
   export const sep: string;
 }
@@ -54,7 +56,8 @@ declare module "node:url" {
 }
 
 declare const process: {
-  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly env: Record<string, string | undefined>;
+  readonly platform: string;
   cwd(): string;
   exit(code?: number): never;
 };

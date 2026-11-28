@@ -260,9 +260,8 @@ ADR-0005 keeps the validation in the build step and in the reader.
 
 The current release implements the model types of the list above, the
 serialization rows of this table, `validate()`, `validate_schema()`, the error
-hierarchy, the fluent builder with its span helpers and its table helpers, and
-`to_typst()`. `compile_pdf()` and `write_pdf()` are part of the contract and
-are not implemented yet.
+hierarchy, the fluent builder with its span helpers and its table helpers,
+`to_typst()`, `compile_pdf()`, and `write_pdf()`.
 
 ## Typst emission
 
@@ -325,6 +324,51 @@ Behavior:
   layer copies the referenced files only.
 - The layer invokes no compiler and removes no workspace. The compiler adapter
   does both.
+
+## Compiler adapter
+
+The compiler adapter discovers an installed Typst CLI, checks its version,
+compiles the emitted source in an isolated workspace, and returns the PDF of the
+document. The decision is recorded in ADR-0030.
+
+| Operation | Python | TypeScript |
+|---|---|---|
+| Compile a document | `compile_pdf(document, output_path=None, config=None)` | `compilePdf(document, options?)` |
+| Compile a document into a path | `write_pdf(document, path, config=None)` | `writePdf(document, path, options?)` |
+| The configuration | `CompileConfig(typst_path=..., asset_root=..., timeout_seconds=60.0, allow_unsupported_typst=False)` | `CompileOptions { typstPath, assetRoot, outputPath, timeoutMs, allowUnsupportedTypst }` |
+
+Behavior:
+
+- The adapter validates the document again before it compiles it, and raises
+  `ValidationError` with every error diagnostic when the engine reports an
+  error.
+- The compiler path, the asset root, the timeout, and the flag that allows an
+  unsupported Typst version are taken per call, and they are never stored in
+  the document.
+- A configuration of another type raises `ApiUsageError` with
+  `TYPCAST-API-0001` and the path `/config`. An argument of another type raises
+  the same code with the path that names the argument: `/document`,
+  `/config`, `/output_path`, `/typst_path`, or `/asset_root`.
+- The adapter resolves the compiler in the order of the specification: the
+  explicit path of the configuration first, and the `typst` executable of the
+  `PATH` of the process second. It never installs the compiler and never
+  invokes a shell.
+- A version outside the range `>=0.15.0 <0.16.0` raises `CompileError` with
+  `TYPCAST-COMPILER-0002`. The flag `allow_unsupported_typst` turns that
+  failure into a warning in the result.
+- The asset root is required only when the document names an image or a module.
+  A document without assets compiles without one, and a document with assets and
+  without a root raises `ConfigError` with `TYPCAST-CONFIG-0001` and the path
+  `/asset_root`.
+- The adapter copies the assets into the workspace, compiles the emitted source
+  with `--root` set to the workspace, and removes the workspace in every case.
+- A timeout that is not a positive finite number raises `ConfigError` with
+  `TYPCAST-CONFIG-0002`, and a compiler path that names no executable file
+  raises `ConfigError` with `TYPCAST-CONFIG-0003`.
+- The failures of the compiler raise `CompileError` with the family
+  `TYPCAST-COMPILER-*` and the phase `compiler`. A warning of the compiler and
+  the warning of an unsupported version never fail the compilation, and they
+  are reported in the diagnostics of the result.
 
 ## Schema validation
 
@@ -389,7 +433,7 @@ emitter and the compiler adapter call it before they use a document.
 The configuration of the validation engine holds the limits that the semantic
 rules use. In this release it holds the raw size limit only, because the asset
 root, the compiler path, and the timeout belong to the asset layer and the
-compiler adapter, which arrive later.
+compiler adapter, which have their own configuration.
 
 ### Python
 
@@ -416,12 +460,10 @@ value of exactly the limit is valid. The same configuration is the argument of
 `validate()` and of `build()`.
 
 The asset root, the compiler path, the timeout, and the flag that allows an
-unsupported Typst version arrive with the asset layer and the compiler adapter.
-The asset layer has arrived, and it takes the asset root as the configuration
-of its call. The compiler path and the timeout arrive with the compiler adapter.
-The asset root is required for compilation when the document contains images or
-modules. It is not required to construct, to validate, or to serialize a
-document.
+unsupported Typst version belong to the asset layer and to the compiler adapter,
+and each of them takes its own configuration per call. The asset root is
+required for compilation when the document contains images or modules. It is
+not required to construct, to validate, or to serialize a document.
 
 ## Compile result
 
@@ -447,7 +489,8 @@ Behavior:
 - `duration_ms` is wall-clock time for the compiler invocation.
 
 TypeScript uses the same fields with `pdf: Uint8Array | null`, `path: string |
-null`, and `durationMs: number`.
+null`, and `durationMs: number`. The TypeScript functions return a promise,
+because the adapter waits for the compiler.
 
 ## Errors
 
@@ -497,13 +540,13 @@ collection. A single error may carry multiple diagnostics.
 | API-005 | Strings passed as content MUST be normalized to text spans. | IMPLEMENTED | `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run`; the normalization cases of both SDKs, and the fixtures of `//tests/contract:builder_py` and `//tests/contract:builder_ts_test`. |
 | API-006 | `build()` MUST raise `ValidationError` on error diagnostics. | IMPLEMENTED | `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run`; the negative cases of both SDKs, and the fixtures of `//tests/contract:builder_py` and `//tests/contract:builder_ts_test`. |
 | API-007 | `validate()` MUST return diagnostics without raising for validation errors. | IMPLEMENTED | `//packages/python/tests:validation_tests` and `//packages/typescript:validation_test_run`; the validation cases of both SDKs, and the fixtures of `//tests/contract:validation_py` and `//tests/contract:validation_ts_test`. |
-| API-008 | `to_typst()` and `compile_pdf()` MUST validate again before use. | CONFIRMED | Validation test. |
+| API-008 | `to_typst()` and `compile_pdf()` MUST validate again before use. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the validation cases of both SDKs, and `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the validation case of both SDKs. |
 | API-009 | `to_json()` MUST produce canonical JSON. | IMPLEMENTED | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`; every shared fixture is written back byte for byte. |
 | API-010 | `from_json()` MUST reject unknown fields and unsupported versions. | IMPLEMENTED | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`; the negative fixtures of the manifest. |
 | API-011 | Round-trip serialization MUST preserve the document. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the round-trip cases. |
-| API-012 | `compile_pdf()` MUST return a `CompileResult` with the documented fields. | CONFIRMED | Compiler API test. |
-| API-013 | `compile_pdf()` MUST support bytes-only and path-only modes. | CONFIRMED | Compiler API test. |
-| API-014 | `write_pdf()` MUST write atomically and MUST NOT leave partial output. | CONFIRMED | Failure test. |
+| API-012 | `compile_pdf()` MUST return a `CompileResult` with the documented fields. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the result cases of both SDKs. |
+| API-013 | `compile_pdf()` MUST support bytes-only and path-only modes. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output cases of both SDKs. |
+| API-014 | `write_pdf()` MUST write atomically and MUST NOT leave partial output. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output cases of both SDKs, and the failure case of both SDKs. |
 | API-015 | Every error MUST inherit from `TypcastError` and expose diagnostics. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the error cases. |
 | API-016 | Python and TypeScript MUST use the same diagnostic shape. | IMPLEMENTED | The `Diagnostic` shape of `typcast.diagnostics` and of `packages/typescript/src/diagnostics.ts`; the contract runners compare the code of every negative fixture. |
 | API-017 | Python and TypeScript MUST produce identical `.typ` bytes for the same fixture. | IMPLEMENTED | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`; both runners compare their output with the same golden file under `tests/fixtures/expected/`. |
@@ -512,7 +555,7 @@ collection. A single error may carry multiple diagnostics.
 | API-020 | The public API MUST be stable from `1.0.0`. | CONFIRMED | Release review. |
 | API-021 | Deprecations MUST be documented for at least one minor release. | CONFIRMED | Release review. |
 | API-022 | Internal modules MUST NOT be documented as public API. | CONFIRMED | API review. |
-| API-023 | `asset_root` MUST be required only for compilation that needs assets. | CONFIRMED | API test. |
+| API-023 | `asset_root` MUST be required only for compilation that needs assets. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the asset cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
 | API-024 | The builder MUST be documented as mutable, single-document, and not thread-safe. | IMPLEMENTED | The builder sections of this document, and `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run`; the snapshot cases of both SDKs. |
 | API-025 | The npm package MUST be ESM-only for `1.0.0`; CommonJS support is DEFERRED. | CONFIRMED | Package and consumer tests. |
 | API-026 | The package root MUST export the version of the package, and the export MUST match the package manifest. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the version cases, and `//scripts:repository_checks` compares every export with its manifest. |
@@ -521,6 +564,7 @@ collection. A single error may carry multiple diagnostics.
 | API-029 | Each SDK MUST expose `validate_schema(value)` and `validateSchema(value)` and the method `Document.validate_schema()` and `Document.validateSchema()`, MUST report every rule that the value breaks without raising, and MUST keep the check separate from the reader and from the semantic engine. | IMPLEMENTED | `//packages/python/tests:schema_tests` and `//packages/typescript:schema_test_run`; the cases of both SDKs, and the fixtures of `//tests/contract:schema_py` and `//tests/contract:schema_ts_test`. |
 | API-030 | Each SDK MUST expose `to_typst(config=None)` and `toTypst(options?)` on the document, MUST return the Typst source of the document as a string, MUST validate the document again before the emission, MUST raise `ValidationError` on error diagnostics, MUST NOT read assets or invoke the compiler, and MUST NOT store the configuration in the document. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the cases of both SDKs, and the runners `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`. |
 | API-031 | Each SDK MUST expose `resolve_assets(document, config)` and `resolveAssets(document, options)` and `stage_assets(plan, destination)` and `stageAssets(plan, destination)`, MUST take the asset root per call, MUST NOT store it in the document, MUST raise `AssetError` for a path that breaks a rule of the assets specification, and MUST copy the referenced files into a workspace that mirrors their relative paths. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the cases of both SDKs, and the runners `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
+| API-032 | Each SDK MUST expose `compile_pdf(document, output_path=None, config=None)` and `compilePdf(document, options?)` and `write_pdf(document, path, config=None)` and `writePdf(document, path, options?)`, MUST take the compiler path, the asset root, the timeout, and the flag that allows an unsupported Typst version per call, MUST NOT store them in the document, MUST validate the document again before the compilation, and MUST raise `CompileError` for a failure of the compiler. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
 
 ## Open questions
 

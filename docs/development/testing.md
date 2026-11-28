@@ -15,8 +15,8 @@ compiler integration, and package installation.
 
 | Area | Current state |
 |---|---|
-| Test targets | Thirty-seven hand-written test targets: `//tools/codegen/tests:unit_tests`, `//tools/schemagen/tests:unit_tests`, `//tools/publish/tests:publish_tests`, `//scripts/tests:version_tests`, `//scripts/tests:release_tests`, `//scripts/tests:release_flow_tests`, `//scripts/tests:repository_tests`, `//scripts/tests:docs_tests`, `//scripts/tests:link_tests`, `//scripts:docs_checks`, `//specs/schemas:schema_tests`, `//specs/schemas:release_tag_tests`, `//packages/python/tests:model_tests`, `//packages/python/tests:validation_tests`, `//packages/python/tests:builder_tests`, `//packages/python/tests:schema_tests`, `//packages/python/tests:emitter_tests`, `//packages/python/tests:asset_tests`, `//packages/typescript:model_test_run`, `//packages/typescript:validation_test_run`, `//packages/typescript:builder_test_run`, `//packages/typescript:schema_test_run`, `//packages/typescript:emitter_test_run`, `//packages/typescript:asset_test_run`, `//tests/contract:contract_py`, `//tests/contract:contract_ts_test`, `//tests/contract:validation_py`, `//tests/contract:validation_ts_test`, `//tests/contract:builder_py`, `//tests/contract:builder_ts_test`, `//tests/contract:schema_py`, `//tests/contract:schema_ts_test`, `//tests/contract:typst_py`, `//tests/contract:typst_ts_test`, `//tests/contract:assets_py`, `//tests/contract:assets_ts_test`, and `//tests/schema:schema_py`. The TypeScript toolchain adds twelve generated type-check targets. |
-| Test cases | Sixteen generator cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, one documentation check, one schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, and 4 schema stage cases. |
+| Test targets | Forty-one hand-written test targets: `//tools/codegen/tests:unit_tests`, `//tools/schemagen/tests:unit_tests`, `//tools/publish/tests:publish_tests`, `//scripts/tests:version_tests`, `//scripts/tests:release_tests`, `//scripts/tests:release_flow_tests`, `//scripts/tests:repository_tests`, `//scripts/tests:docs_tests`, `//scripts/tests:link_tests`, `//scripts:docs_checks`, `//specs/schemas:schema_tests`, `//specs/schemas:release_tag_tests`, `//packages/python/tests:model_tests`, `//packages/python/tests:validation_tests`, `//packages/python/tests:builder_tests`, `//packages/python/tests:schema_tests`, `//packages/python/tests:emitter_tests`, `//packages/python/tests:asset_tests`, `//packages/python/tests:compiler_tests`, `//packages/typescript:model_test_run`, `//packages/typescript:validation_test_run`, `//packages/typescript:builder_test_run`, `//packages/typescript:schema_test_run`, `//packages/typescript:emitter_test_run`, `//packages/typescript:asset_test_run`, `//packages/typescript:compiler_test_run`, `//tests/contract:contract_py`, `//tests/contract:contract_ts_test`, `//tests/contract:validation_py`, `//tests/contract:validation_ts_test`, `//tests/contract:builder_py`, `//tests/contract:builder_ts_test`, `//tests/contract:schema_py`, `//tests/contract:schema_ts_test`, `//tests/contract:typst_py`, `//tests/contract:typst_ts_test`, `//tests/contract:assets_py`, `//tests/contract:assets_ts_test`, `//tests/contract:compiler_py`, `//tests/contract:compiler_ts_test`, and `//tests/schema:schema_py`. The TypeScript toolchain adds fourteen generated type-check targets. |
+| Test cases | Sixteen generator cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, one documentation check, one schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, and 4 schema stage cases. |
 | Schema tests | `//specs/schemas:schema_tests` validates the built bundle. The validation of a schema document against the meta-schema is missing. The instance validation against the contract is implemented in the two SDKs. |
 | Release tag tests | `//specs/schemas:release_tag_tests` covers the release tag pattern of the contract, so that the contract and the publisher agree on what a release tag is. |
 | Publisher tests | `//tools/publish/tests:publish_tests` covers the publisher, the published identity of the built bundle, the resolution of the versioned raw URLs, and the deterministic archive. |
@@ -39,8 +39,10 @@ compiler integration, and package installation.
 | Golden `.typ` tests | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test` compare the output of both SDKs with the golden files under `tests/fixtures/expected/`, so a drift in either SDK fails one of the two targets. |
 | Asset tests | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run` cover the rules of the paths, the resolution of the root, the resolution of the files, the links, the limits, the copy into the workspace, and the diagnostics that the asset layer reports. |
 | Asset contract tests | `//tests/contract:assets_py` and `//tests/contract:assets_ts_test` read the same asset fixtures and the same manifest, so a drift in the resolution or in the diagnostics of either SDK fails one of the two targets. |
-| Parity tests | The serialization parity of the document IR and the diagnostic parity of the validation engine are covered by the contract runners. The `.typ` parity is covered by the two emitter contract runners, which compare their output with the same golden file. The asset parity is covered by the two asset contract runners, which compare their resolution and their diagnostics with the same manifest. |
-| Compiler integration | None. |
+| Compiler tests | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run` cover the discovery of the compiler, the version check, the command, the workspace, the assets, the output, the timeout, and the diagnostics that the adapter reports. |
+| Compiler contract tests | `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test` read the same compiler manifest and the same fake compiler, so a drift in the command or in the diagnostics of either SDK fails one of the two targets. |
+| Parity tests | The serialization parity of the document IR and the diagnostic parity of the validation engine are covered by the contract runners. The `.typ` parity is covered by the two emitter contract runners, which compare their output with the same golden file. The asset parity is covered by the two asset contract runners, which compare their resolution and their diagnostics with the same manifest. The compiler parity is covered by the two compiler contract runners, which compare the command, the workspace, and the diagnostics with the same manifest. |
+| Compiler integration | The fake compiler of `tests/compiler/fake_typst.py` replaces the Typst CLI, so the adapter is tested without a Typst installation and without a network. The local development machine has `typst 0.15.1`, the tested version. |
 | Install tests | None. |
 | CI | The pull request and main lanes run the build, the test lane, the clean checkout build, and the documentation gate on Windows and Linux. |
 
@@ -383,6 +385,25 @@ The compiler lane:
 - Checks that no partial output remains on failure.
 - Runs with a timeout.
 
+The tests of the adapter do not need a Typst installation. The fake compiler
+of `tests/compiler/fake_typst.py` answers the version query and the
+compilation, and the scenario of the fake comes from the environment of the
+process:
+
+| Variable | Effect |
+|---|---|
+| `TYPCAST_FAKE_VERSION` | The version that the fake reports. |
+| `TYPCAST_FAKE_VERSION_OUTPUT` | The raw output of the version query, which replaces the version line. |
+| `TYPCAST_FAKE_EXIT_CODE` | The status that the fake returns. |
+| `TYPCAST_FAKE_STDOUT` | The standard output of the fake. |
+| `TYPCAST_FAKE_STDERR` | The standard error of the fake. |
+| `TYPCAST_FAKE_OUTPUT` | The content of the output file of the fake, which replaces the PDF. |
+| `TYPCAST_FAKE_SLEEP` | The number of seconds that the fake waits, which covers the timeout. |
+| `TYPCAST_FAKE_RECORD` | The path of the file that holds the arguments, the working directory, and the files of the workspace of the last invocation. |
+
+The fake inherits the environment of the caller, so the tests set the scenario
+of one case and restore the environment afterwards.
+
 PDF bytes are not compared across platforms. Page count or visual regression is
 Post-MVP unless a dependency-free check is available.
 
@@ -473,8 +494,8 @@ threshold may be added in a later minor version once the suite stabilizes.
 | TEST-018 | Tests MUST cover every block and span type. | IMPLEMENTED | The shared fixtures cover the seven block types and the seven inline span types; `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run` serialize every type. |
 | TEST-019 | Tests MUST cover Unicode and escaping. | CONFIRMED | Golden test. |
 | TEST-020 | Tests MUST cover path traversal and absolute paths. | CONFIRMED | Negative test. |
-| TEST-021 | Tests MUST cover compiler timeout and missing compiler. | CONFIRMED | Compiler test. |
-| TEST-022 | Tests MUST cover partial output cleanup. | CONFIRMED | Failure test. |
+| TEST-021 | Tests MUST cover compiler timeout and missing compiler. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the timeout and missing-compiler cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| TEST-022 | Tests MUST cover partial output cleanup. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output cases of both SDKs. |
 | TEST-023 | Tests MUST cover package installation from wheel and npm tarball. | CONFIRMED | Install test. |
 | TEST-024 | Test reports MUST be retained as CI artifacts for 14 days. | CONFIRMED | CI review. |
 | TEST-025 | The test matrix MUST include Windows and Linux. | IMPLEMENTED | The build and test lanes of the workflows run on `windows-latest` and `ubuntu-latest`; the first run passed on both. |
@@ -489,6 +510,7 @@ threshold may be added in a later minor version once the suite stabilizes.
 | TEST-034 | The schema fixtures MUST be shared by both SDKs, and the schema contract runners MUST compare the diagnostics of every negative schema fixture, in the order the validator reports them. | IMPLEMENTED | `//tests/contract:schema_py` and `//tests/contract:schema_ts_test`; the fixtures under `tests/fixtures/schema/` and the manifest that names the diagnostics of every negative fixture, and the stage `//tests/schema:schema_py`, which walks the whole embedded contract. |
 | TEST-035 | The golden Typst files MUST be shared by both SDKs, and every valid document fixture MUST have one. | IMPLEMENTED | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`; the golden files under `tests/fixtures/expected/`, one for every valid document fixture of the manifest under `tests/fixtures/documents/`. |
 | TEST-036 | The asset fixtures MUST be shared by both SDKs, and the asset contract runners MUST compare the resolved files and the diagnostics of every asset fixture. | IMPLEMENTED | `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`; the fixtures under `tests/fixtures/assets/` and the manifest that names the cases and the diagnostics of every case that must fail. |
+| TEST-037 | The compiler fixtures MUST be shared by both SDKs, and the compiler contract runners MUST compare the command, the workspace, and the diagnostics of every compiler fixture. | IMPLEMENTED | `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`; the fixtures under `tests/fixtures/compiler/` and the manifest that names the cases, the command, the workspace, and the diagnostics of every case that must fail, and the fake compiler under `tests/compiler/`. |
 
 ## Open questions
 

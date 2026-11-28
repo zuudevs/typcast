@@ -21,6 +21,7 @@ import {
   withPath,
 } from "../diagnostics.js";
 import type { Diagnostic } from "../diagnostics.js";
+import type { CompileOptions, CompileResult } from "../compiler/index.js";
 import { emitTypst } from "../emitter/emitter.js";
 import { canonicalJson } from "../json_writer.js";
 import { validateSchema as validateInstanceSchema } from "../schema/index.js";
@@ -154,6 +155,34 @@ export class Document {
    */
   toTypst(options?: TypcastOptions): string {
     return emitTypst(this, options);
+  }
+
+  /**
+   * Compiles the document and returns the PDF.
+   *
+   * The method validates the document again before it compiles it, it
+   * resolves the assets that the document names, and it removes the
+   * workspace of the compilation before it returns. When the options name an
+   * output path, the PDF is written to that path atomically, and the result
+   * holds no bytes. Otherwise the result holds the bytes of the PDF.
+   */
+  async compilePdf(options?: CompileOptions): Promise<CompileResult> {
+    const { compilePdf } = await import("../compiler/index.js");
+    return compilePdf(this, options);
+  }
+
+  /**
+   * Compiles the document and writes the PDF to a path.
+   *
+   * The method writes the PDF atomically, and it leaves no partial file at
+   * the path when the compilation fails.
+   */
+  async writePdf(
+    outputPath: string,
+    options?: CompileOptions,
+  ): Promise<CompileResult> {
+    const { writePdf } = await import("../compiler/index.js");
+    return writePdf(this, outputPath, options);
   }
 
   /** Builds a document from a JSON value. */
