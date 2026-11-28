@@ -20,6 +20,7 @@ __all__ = [
     "SerializationError",
     "EmitError",
     "ConfigError",
+    "AssetError",
     "safe_text",
     "safe_value",
     "MAX_DIAGNOSTIC_VALUE_LENGTH",
@@ -57,12 +58,21 @@ __all__ = [
     "CODE_EMIT_INVARIANT",
     "CODE_EMIT_UNKNOWN_TYPE",
     "CODE_EMIT_UNSAFE_VALUE",
+    "CODE_ASSET_NOT_FOUND",
+    "CODE_ASSET_TRAVERSAL",
+    "CODE_ASSET_UNSAFE_PATH",
+    "CODE_ASSET_UNREADABLE",
+    "CODE_OUTPUT_NOT_WRITTEN",
+    "CODE_ASSET_SPECIAL_FILE",
+    "CODE_INVALID_ASSET_ROOT",
     "api_diagnostic",
     "config_diagnostic",
     "emit_diagnostic",
+    "io_diagnostic",
     "raise_api",
     "raise_config",
     "raise_emit",
+    "raise_io",
 ]
 
 
@@ -108,6 +118,7 @@ CODE_NOT_SERIALIZABLE = "TYPCAST-IR-0003"
 CODE_ROOT_SHAPE = "TYPCAST-IR-0004"
 
 # Configuration codes.
+CODE_INVALID_ASSET_ROOT = "TYPCAST-CONFIG-0001"
 CODE_INVALID_RAW_LIMIT = "TYPCAST-CONFIG-0004"
 
 # Schema codes. The family names the validation of an instance against the
@@ -119,6 +130,15 @@ CODE_SCHEMA_UNSUPPORTED_KEYWORD = "TYPCAST-SCH-0002"
 CODE_EMIT_INVARIANT = "TYPCAST-EMIT-0001"
 CODE_EMIT_UNKNOWN_TYPE = "TYPCAST-EMIT-0002"
 CODE_EMIT_UNSAFE_VALUE = "TYPCAST-EMIT-0003"
+
+# IO codes. The family names the resolution of the assets of a document and
+# the writing of the files that the compilation needs.
+CODE_ASSET_NOT_FOUND = "TYPCAST-IO-0001"
+CODE_ASSET_TRAVERSAL = "TYPCAST-IO-0002"
+CODE_ASSET_UNSAFE_PATH = "TYPCAST-IO-0003"
+CODE_ASSET_UNREADABLE = "TYPCAST-IO-0004"
+CODE_OUTPUT_NOT_WRITTEN = "TYPCAST-IO-0005"
+CODE_ASSET_SPECIAL_FILE = "TYPCAST-IO-0006"
 
 
 def _freeze_mapping(value: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
@@ -285,6 +305,10 @@ class ConfigError(TypcastError):
     """Raised when a configuration value is invalid."""
 
 
+class AssetError(TypcastError):
+    """Raised when an asset cannot be resolved, read, or written."""
+
+
 def api_diagnostic(
     code: str,
     message: str,
@@ -380,6 +404,36 @@ def raise_emit(
     raise EmitError(
         message,
         (emit_diagnostic(code, message, path, details),),
+    )
+
+
+def io_diagnostic(
+    code: str,
+    message: str,
+    path: str | None = None,
+    details: Mapping[str, Any] | None = None,
+) -> Diagnostic:
+    """Builds the diagnostic of a failure of the asset layer."""
+    return Diagnostic(
+        code=code,
+        severity=SEVERITY_ERROR,
+        phase=PHASE_IO,
+        message=message,
+        path=path,
+        details=details or {},
+    )
+
+
+def raise_io(
+    code: str,
+    message: str,
+    path: str | None = None,
+    details: Mapping[str, Any] | None = None,
+) -> None:
+    """Raises an asset error that carries a single diagnostic."""
+    raise AssetError(
+        message,
+        (io_diagnostic(code, message, path, details),),
     )
 
 

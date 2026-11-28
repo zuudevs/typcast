@@ -2,7 +2,7 @@
 
 Status: CONFIRMED
 Scope: Normative
-Last updated: 2026-11-24
+Last updated: 2026-11-28
 
 ## Purpose
 
@@ -10,6 +10,53 @@ This document defines how Typcast resolves image files and Typst modules, how it
 prevents path traversal, and how assets are placed in the compiler workspace.
 The model uses portable relative paths; the SDK resolves them against an explicit
 `assetRoot`.
+
+The asset layer is implemented in both SDKs. The public API is the free
+function `resolve_assets(document, config)` in Python and
+`resolveAssets(document, options)` in TypeScript, with the configuration
+`AssetConfig(asset_root)` and the options `AssetOptions { assetRoot }`, and the
+free function `stage_assets(plan, destination)` and
+`stageAssets(plan, destination)` for the copy into the workspace. The decision
+is recorded in ADR-0029.
+
+## Public API
+
+| Operation | Python | TypeScript |
+|---|---|---|
+| Resolve the assets of a document | `resolve_assets(document, config)` | `resolveAssets(document, options)` |
+| Copy the assets into a workspace | `stage_assets(plan, destination)` | `stageAssets(plan, destination)` |
+
+The plan holds the absolute real path of the root and the resolved files:
+
+| Type | Field | Meaning |
+|---|---|---|
+| `AssetPlan` | `root` | The absolute real path of the asset root. |
+| `AssetPlan` | `assets` | The resolved files, in the order of the document. |
+| `ResolvedAsset` | `path` | The normalized relative path, such as `figures/revenue.png`. |
+| `ResolvedAsset` | `source` | The absolute real path of the file. |
+| `ResolvedAsset` | `size` | The number of bytes of the file. |
+| `ResolvedAsset` | `kind` | `image` or `module`. |
+| `StagedAsset` | `path` | The normalized relative path of the copied file. |
+| `StagedAsset` | `size` | The number of bytes of the copied file. |
+
+Behavior:
+
+- The root is explicit. The layer never infers it from the working directory
+  and never reads it from the document.
+- A document that names no image and no module resolves to an empty plan, and
+  the root is still checked.
+- The function resolves every image and every module of the document, and it
+  returns no partial plan. A path that breaks a rule raises `AssetError` with
+  one diagnostic of the family `TYPCAST-IO-*`.
+- The blocks come before the modules, because the IR holds the blocks first.
+  The order of the resolution is therefore the order of the document.
+- A path that two nodes name is resolved once, and the plan holds it once.
+- The staging copies the files of the plan into the workspace and mirrors their
+  relative paths. The workspace is created when it does not exist.
+- The staging copies only the files that the plan names. It never copies the
+  root as a whole.
+- The layer invokes no compiler and removes no workspace. The compiler adapter
+  does both.
 
 ## Asset root
 
@@ -27,6 +74,17 @@ Rules:
 
 The builder can construct a document without an asset root. The root is required
 when validating or compiling a document that contains images or modules.
+
+The root is an argument of the resolution, and it is checked before the layer
+reads a file. A root that does not exist, that is not a directory, or that the
+process cannot read raises `ConfigError` with `TYPCAST-CONFIG-0001`, the phase
+`config`, and the path `/asset_root`. The details name the reason: `missing`,
+`not_a_directory`, or `unreadable`.
+
+A root of a type that the API cannot use raises `ApiUsageError` with
+`TYPCAST-API-0001` and the path `/asset_root`. The Python SDK accepts a string
+and a path-like object, and the TypeScript SDK accepts a string, because the
+language holds no path type.
 
 ## Path rules
 
@@ -58,6 +116,18 @@ Examples:
 The builder MAY accept backslashes on Windows and normalize them to `/`. The IR
 itself MUST contain `/`.
 
+The layer applies these rules. A path that is not a safe relative path raises
+`AssetError` with `TYPCAST-IO-0003` and the reason in the details: `absolute`
+for a drive letter, a UNC prefix, or a leading separator, `uri` for a scheme,
+`empty_segment` for an empty segment, `dot_segment` for a `.` segment, and
+`control` for a control character. A path that holds a `..` segment raises
+`TYPCAST-IO-0002`, because it is a traversal. A path that is longer than the
+limit raises `TYPCAST-IO-0004` with the limit and the length in the details.
+
+The `path` of the diagnostic is the JSON Pointer of the node that holds the
+value, such as `/contents/0/path` or `/modules/0/path`. The details hold the
+normalized relative path under `path`, and the rejected value under `value`.
+
 ## Resolution
 
 ```mermaid
@@ -81,7 +151,8 @@ Resolution steps:
 5. Reject if the result is outside the root.
 6. Reject directories, devices, sockets, and other special files.
 7. Reject unreadable files.
-8. Record the normalized relative path for the workspace.
+8. Check the limit of the kind of the file.
+9. Record the normalized relative path for the workspace.
 
 Case sensitivity follows the host filesystem. The SDK does not attempt to make
 Windows paths case-sensitive.
@@ -151,6 +222,10 @@ Rules:
   conflict and produce `TYPCAST-IO-0004`.
 - The workspace is removed after compilation.
 
+The asset layer implements the copy of the files and the layout of the
+workspace. The compiler adapter writes the document into the workspace and
+removes the workspace when the compilation ends, in every case.
+
 ## Limits
 
 | Limit | Value | Status |
@@ -185,36 +260,37 @@ contract.
 - Absolute paths are rejected before any read.
 - Symlinks are resolved and checked.
 - The compiler runs with `--root` set to the workspace.
-- The adapter does not copy the entire `assetRoot`.
-- The adapter copies only referenced files.
+- The asset layer does not copy the entire `assetRoot`.
+- The asset layer copies only referenced files.
 - Raw Typst can still access files inside the workspace; see
   `development/security.md`.
 - Asset contents are not logged by default.
+- The layer opens no socket and reads no URL.
 
 ## Requirements
 
 | ID | Requirement | Status | Verification |
 |---|---|---|---|
-| ASSET-001 | `assetRoot` MUST be explicit and resolved to a real directory. | CONFIRMED | Config test. |
-| ASSET-002 | Asset and module paths MUST be relative and use `/`. | CONFIRMED | Schema test. |
-| ASSET-003 | Absolute, UNC, URI, and data paths MUST be rejected. | CONFIRMED | Negative tests. |
-| ASSET-004 | Empty, `.` and `..` segments MUST be rejected. | CONFIRMED | Negative tests. |
-| ASSET-005 | Resolved paths MUST remain inside `assetRoot`. | CONFIRMED | Traversal test. |
-| ASSET-006 | Symlinks MUST be checked after resolution. | CONFIRMED | Symlink test. |
-| ASSET-007 | Special files MUST be rejected. | CONFIRMED | Negative test. |
-| ASSET-008 | Missing assets MUST produce `TYPCAST-IO-0001`. | CONFIRMED | Negative test. |
-| ASSET-009 | Module aliases MUST be unique identifiers. | CONFIRMED | Validation test. |
-| ASSET-010 | Module alias and items MUST be mutually exclusive. | CONFIRMED | Validation test. |
-| ASSET-011 | Module order MUST be preserved. | CONFIRMED | Golden test. |
-| ASSET-012 | The workspace MUST mirror relative paths. | CONFIRMED | Workspace test. |
-| ASSET-013 | Duplicate paths MUST be copied once. | CONFIRMED | Workspace test. |
-| ASSET-014 | Conflicting destinations MUST fail. | CONFIRMED | Workspace test. |
+| ASSET-001 | `assetRoot` MUST be explicit and resolved to a real directory. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the root cases of both SDKs, and the fixtures of `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
+| ASSET-002 | Asset and module paths MUST be relative and use `/`. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixtures `windows-separator`, `absolute-path`, and `windows-path` of the asset contract runners. |
+| ASSET-003 | Absolute, UNC, URI, and data paths MUST be rejected. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixtures `absolute-path`, `windows-path`, and `remote-path` of the asset contract runners. |
+| ASSET-004 | Empty, `.` and `..` segments MUST be rejected. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixtures `traversal-path`, `dot-segment`, and `empty-segment` of the asset contract runners. |
+| ASSET-005 | Resolved paths MUST remain inside `assetRoot`. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the link cases of both SDKs. |
+| ASSET-006 | Symlinks MUST be checked after resolution. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the link cases of both SDKs. |
+| ASSET-007 | Special files MUST be rejected. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the directory case of both SDKs, and the fixture `directory-image` of the asset contract runners. |
+| ASSET-008 | Missing assets MUST produce `TYPCAST-IO-0001`. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the missing-file case of both SDKs, and the fixture `missing-image` of the asset contract runners. |
+| ASSET-009 | Module aliases MUST be unique identifiers. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the module-alias cases of both SDKs, and the duplicated-alias case of `//packages/python/tests:validation_tests` and `//packages/typescript:validation_test_run`. |
+| ASSET-010 | Module alias and items MUST be mutually exclusive. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the module-alias cases of both SDKs. |
+| ASSET-011 | Module order MUST be preserved. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the module cases of both SDKs, and the golden files under `tests/fixtures/expected/`. |
+| ASSET-012 | The workspace MUST mirror relative paths. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the staging cases of both SDKs. |
+| ASSET-013 | Duplicate paths MUST be copied once. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the staging cases of both SDKs, and the fixture `duplicate-path` of the asset contract runners. |
+| ASSET-014 | Conflicting destinations MUST fail. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the conflict case of both SDKs. |
 | ASSET-015 | The workspace MUST be cleaned after compilation. | CONFIRMED | Workspace test. |
-| ASSET-016 | The adapter MUST NOT copy the entire asset root. | CONFIRMED | Workspace test. |
-| ASSET-017 | Asset limits MUST be enforced and documented: 1024-character paths, 50 MiB per image, 10 MiB per module, and 500 MiB per compilation. | CONFIRMED | Limit test. |
-| ASSET-018 | Remote assets MUST NOT be supported. | CONFIRMED | Negative test. |
+| ASSET-016 | The adapter MUST NOT copy the entire asset root. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the staging cases of both SDKs, which check that the workspace holds the referenced files only. |
+| ASSET-017 | Asset limits MUST be enforced and documented: 1024-character paths, 50 MiB per image, 10 MiB per module, and 500 MiB per compilation. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the limit cases of both SDKs, and the limits table of this document. |
+| ASSET-018 | Remote assets MUST NOT be supported. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixture `remote-path` of the asset contract runners. |
 | ASSET-019 | Font paths, if added, MUST use the same resolution rules. | DEFERRED | Future review. |
-| ASSET-020 | Asset resolution MUST NOT require network access. | CONFIRMED | Offline test. |
+| ASSET-020 | Asset resolution MUST NOT require network access. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the layer imports no network API, and the tests run without a network. |
 
 ## Open questions
 
@@ -229,5 +305,8 @@ contract.
 - [Node catalog](nodes.md)
 - [Compiler adapter](compiler.md)
 - [Diagnostics](diagnostics.md)
+- [SDK API](sdk-api.md)
 - [Security](../development/security.md)
+- [ADR-0012](../decisions/ADR-0012-explicit-asset-root-and-raw.md)
 - [ADR-0017](../decisions/ADR-0017-resource-limits.md)
+- [ADR-0029](../decisions/ADR-0029-asset-layer.md)

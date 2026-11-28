@@ -242,6 +242,34 @@ No release has been published yet. Every change so far is listed under
   output of either SDK fails one of the two targets.
 - ADR-0028, which records the Typst emitter, the context-sensitive escaping of
   the list markers, and the raw text of a monospace span.
+- An asset layer in both SDKs, with the public API `resolve_assets(document,
+  config)` and `resolveAssets(document, options)`, and `stage_assets(plan,
+  destination)` and `stageAssets(plan, destination)`. The layer resolves the
+  images and the modules of a document against an explicit root, and it copies
+  them into a workspace that mirrors their relative paths.
+- The rules of the paths of the asset layer: the path is relative, it uses `/`,
+  it holds no drive letter, no UNC prefix, no URI scheme, no empty segment, no
+  `.` segment, no `..` segment, and no control character, and it is at most
+  1024 characters. A path that breaks a rule is rejected before the layer reads
+  a file, and the separator of Windows is normalized to `/`.
+- The limits of the asset layer: 1024 characters of a path, 50 MiB of an image,
+  10 MiB of a module, and 500 MiB of all the assets of one document. They are
+  fixed values, they are not configurable, and a violation is reported with
+  `TYPCAST-IO-0004` and the limit in the details.
+- The diagnostics of the asset layer, which use the family `TYPCAST-IO-*` with
+  the phase `io`. `TYPCAST-IO-0001` names a file that does not exist,
+  `TYPCAST-IO-0002` a traversal, `TYPCAST-IO-0003` a path that is not a safe
+  relative path, `TYPCAST-IO-0004` a file that cannot be read or a limit that
+  is broken, `TYPCAST-IO-0005` an output that cannot be written, and
+  `TYPCAST-IO-0006` a directory or a special file.
+- Shared asset fixtures under `tests/fixtures/assets/`, with a manifest that
+  names the cases and the diagnostic of every case that must fail, and
+  cross-language asset contract runners, `//tests/contract:assets_py` and
+  `//tests/contract:assets_ts_test`, which read the same fixtures and the same
+  manifest, so a drift in the rules of the path or in the diagnostics of either
+  SDK fails one of the two targets.
+- ADR-0029, which records the asset layer, the explicit root, and the fixed
+  limits.
 
 ### Changed
 
@@ -272,8 +300,16 @@ No release has been published yet. Every change so far is listed under
 - The requirements `EMIT-001` to `EMIT-024`, `API-017`, `API-030`, `DIAG-020`,
   `NODE-005`, `NODE-007`, `NODE-013` to `NODE-023`, and `TEST-035` that the
   Typst emitter proves are marked `IMPLEMENTED`.
+- The requirements `ASSET-001` to `ASSET-014`, `ASSET-016` to `ASSET-018`,
+  `ASSET-020`, `API-031`, `DIAG-021`, and `TEST-036` that the asset layer
+  proves are marked `IMPLEMENTED`. The requirement `ASSET-015`, which the
+  compiler adapter proves, stays `CONFIRMED`.
 - The emitter document states that the emitter is implemented in both SDKs, and
   it names the rules of the monospace span and of the list markers.
+- The assets document states that the asset layer is implemented in both SDKs,
+  and it names the details of the codes of the family `TYPCAST-IO-*`.
+- The SDK API document names the behavior of `resolve_assets()` and
+  `resolveAssets()` and of `stage_assets()` and `stageAssets()`.
 - The node catalog states that a plus at the start of a line is escaped like a
   hyphen, and that the content of a monospace span is not escaped.
 - The SDK API document names the behavior of `to_typst()` and `toTypst()`.

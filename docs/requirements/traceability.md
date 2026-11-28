@@ -21,14 +21,14 @@ change impact analysis.
 | Document IR | `specifications/document-ir.md` | `IR-001` to `IR-024` | Schema and contract tests. |
 | Nodes | `specifications/nodes.md` | `NODE-001` to `NODE-025` | Golden and emitter tests. |
 | Schema | `specifications/schema.md` | `SCH-001` to `SCH-024` | Schema lint and bundle tests. |
-| SDK API | `specifications/sdk-api.md` | `API-001` to `API-030` | API and parity tests. |
+| SDK API | `specifications/sdk-api.md` | `API-001` to `API-031` | API and parity tests. |
 | Emitter | `specifications/emitter.md` | `EMIT-001` to `EMIT-024` | Byte-level golden tests. |
 | Compiler | `specifications/compiler.md` | `COMP-001` to `COMP-022` | Compiler integration tests. |
-| Diagnostics | `specifications/diagnostics.md` | `DIAG-001` to `DIAG-020` | Negative and parity tests. |
+| Diagnostics | `specifications/diagnostics.md` | `DIAG-001` to `DIAG-021` | Negative and parity tests. |
 | Assets | `specifications/assets.md` | `ASSET-001` to `ASSET-020` | Path and workspace tests. |
 | Compatibility | `specifications/compatibility.md` | `COMPAT-001` to `COMPAT-019` | CI matrix. |
 | Build | `development/build.md` | `BUILD-001` to `BUILD-022` | Bazel commands. |
-| Testing | `development/testing.md` | `TEST-001` to `TEST-035` | Test inventory. |
+| Testing | `development/testing.md` | `TEST-001` to `TEST-036` | Test inventory. |
 | Benchmarking | `development/benchmarking.md` | `PERF-001` to `PERF-015` | Benchmark job. |
 | CI/CD | `development/ci-cd.md` | `CI-001` to `CI-029` | Workflow review. |
 | Release | `development/release.md` | `REL-001` to `REL-036` | Release checklist. |
@@ -47,7 +47,7 @@ change impact analysis.
 | Two-phase validation | `PRD-013`, `API-006`, `API-008`, `API-028`, `DIAG-001` | Validation and diagnostics tests. |
 | Schema contract validation | `PRD-012`, `SCH-024`, `API-029`, `DIAG-019`, `TEST-034` | Schema, instance, and contract tests. |
 | Warning handling | `DIAG-011`, `API-007`, `API-012` | Warning-policy and parity tests. |
-| Safe asset resolution | `ASSET-003`, `ASSET-005`, `ASSET-006`, `SEC-015`, `TEST-020` | Path, symlink, and negative tests. |
+| Safe asset resolution | `ASSET-003`, `ASSET-005`, `ASSET-006`, `SEC-015`, `TEST-020`, `API-031`, `DIAG-021` | Path, symlink, and negative tests. |
 | Stable diagnostics | `DIAG-002`, `DIAG-003`, `DIAG-004`, `API-016` | Diagnostics parity tests. |
 | Public distribution | `PRD-015`, `REL-005`, `REL-006`, `REL-008`, `CI-016` | Install tests and release check. |
 | Schema distribution | `SCH-021`, `REL-029`, `REL-030`, `REL-031`, `COMPAT-019`, `CI-026` | Release check and URL verification. |
@@ -94,6 +94,9 @@ recorded below and in the linked ADRs.
 | `EMIT-024` | A list marker at the start of a line is escaped when the marker could open a list. | ADR-0028 |
 | `DIAG-020` | The emitter reports its failures with the family `TYPCAST-EMIT-*` and the phase `emit`, and both SDKs report the same diagnostic. | ADR-0028 |
 | `TEST-035` | The golden Typst files are shared by both SDKs, and every valid document fixture has one. | ADR-0028 |
+| `API-031` | Each SDK resolves the assets of a document against an explicit root and copies them into a workspace that mirrors their relative paths, and it takes the root per call. | ADR-0029 |
+| `DIAG-021` | The asset layer reports its failures with the family `TYPCAST-IO-*` and the phase `io`, and both SDKs report the same diagnostic. | ADR-0029 |
+| `TEST-036` | The asset fixtures are shared by both SDKs, and the asset contract runners compare the resolution and the diagnostics of every fixture. | ADR-0029 |
 | `DIAG-011` | Warnings follow the closed policy: three warning conditions, never raising, never gating a release. | ADR-0014 |
 | `ASSET-017` | Asset limits are 1024-character paths, 50 MiB per image, 10 MiB per module, 500 MiB per compilation. | ADR-0017 |
 | `COMPAT-008` | The supported Typst range is `>=0.15.0 <0.16.0`, tested with 0.15.1. | ADR-0018 |
@@ -347,6 +350,27 @@ a target for the MVP and is not yet verified in the repository.
 | `NODE-021` | Both emitters write the blocks in the order of the document. | The golden files under `tests/fixtures/expected/`. |
 | `NODE-022` | Both emitters write the spans of a block in the order of the block. | The golden files under `tests/fixtures/expected/`. |
 | `TEST-035` | Every valid document fixture has a golden Typst file, and both SDKs compare their output with that file. | `//tests/contract:typst_py`; `//tests/contract:typst_ts_test`; the golden files under `tests/fixtures/expected/`. |
+| `ASSET-001` | Both SDKs take the asset root per call, resolve it to an absolute real path, and report a root that is missing, that is not a directory, or that the process cannot read with `TYPCAST-CONFIG-0001`. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the root cases of both SDKs. |
+| `ASSET-002` | Both SDKs normalize the separator of Windows to `/` and reject a path that is not relative. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixtures `windows-separator`, `absolute-path`, and `windows-path` of the asset contract runners. |
+| `ASSET-003` | Both SDKs reject an absolute path, a drive letter, a UNC prefix, a URI, and a data URI before they read a file. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixtures `absolute-path`, `windows-path`, and `remote-path` of the asset contract runners. |
+| `ASSET-004` | Both SDKs reject an empty segment, a `.` segment, and a `..` segment. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixtures `traversal-path`, `dot-segment`, and `empty-segment` of the asset contract runners. |
+| `ASSET-005` | Both SDKs resolve the real path of every file and reject a file that stays outside the root. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the link cases of both SDKs. |
+| `ASSET-006` | Both SDKs follow the symbolic links, accept a link that stays inside the root, and reject a link that points outside it. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the link cases of both SDKs. |
+| `ASSET-007` | Both SDKs reject a directory and another file that is not a regular file. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the directory case of both SDKs, and the fixture `directory-image` of the asset contract runners. |
+| `ASSET-008` | Both SDKs report a file that does not exist with `TYPCAST-IO-0001`. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the missing-file case of both SDKs, and the fixture `missing-image` of the asset contract runners. |
+| `ASSET-009` | The model of both SDKs rejects an alias that is not an identifier, and the validation engine of both SDKs reports an alias that the document uses twice. | `//packages/python/tests:model_tests`; `//packages/typescript:model_test_run`; the module cases of both SDKs, and the duplicated-alias case of `//packages/python/tests:validation_tests` and `//packages/typescript:validation_test_run`. |
+| `ASSET-010` | The model of both SDKs rejects a module that names an alias and items at the same time. | `//packages/python/tests:model_tests`; `//packages/typescript:model_test_run`; the module cases of both SDKs. |
+| `ASSET-011` | Both emitters write the module imports in the order of the document. | `//packages/python/tests:emitter_tests`; `//packages/typescript:emitter_test_run`; the module cases of both SDKs, and the golden files under `tests/fixtures/expected/`. |
+| `ASSET-012` | The staging of both SDKs copies every file of the plan to the path that mirrors its relative path. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the staging cases of both SDKs. |
+| `ASSET-013` | Both SDKs resolve a path that two nodes name once, and the staging copies it once. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the duplicate case of both SDKs, and the fixture `duplicate-path` of the asset contract runners. |
+| `ASSET-014` | Both SDKs report two files that normalize to the same destination with `TYPCAST-IO-0004` and the reason `conflict`. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the conflict case of both SDKs. |
+| `ASSET-016` | The staging of both SDKs copies the referenced files only, and the workspace holds no other file. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the staging cases of both SDKs. |
+| `ASSET-017` | Both SDKs enforce the limit of the path, of the image, of the module, and of the whole document, and the limits table of the assets document names the four values. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the limit cases of both SDKs. |
+| `ASSET-018` | Both SDKs reject a remote path, and the layer opens no socket. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the path cases of both SDKs, and the fixture `remote-path` of the asset contract runners. |
+| `ASSET-020` | The layer of both SDKs imports no network API, and the tests of the layer run without a network. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`. |
+| `API-031` | Both SDKs expose `resolve_assets()` and `resolveAssets()` and `stage_assets()` and `stageAssets()`, take the root per call, store no root in the document, and copy the referenced files into a workspace that mirrors their relative paths. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the cases of both SDKs, and the runners `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
+| `DIAG-021` | Both SDKs report the failures of the asset layer with the family `TYPCAST-IO-*` and the phase `io`, and the contract runners compare the code, the path, the message, and the details of every fixture. | `//packages/python/tests:asset_tests`; `//packages/typescript:asset_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
+| `TEST-036` | The asset fixtures are shared by both SDKs, and the asset contract runners compare the resolution and the diagnostics of every fixture. | `//tests/contract:assets_py`; `//tests/contract:assets_ts_test`; the fixtures under `tests/fixtures/assets/` and the manifest that names the cases. |
 | `REPO-004` | Both contract runners check the schema version of the fixtures against the version of their own SDK. | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`; the contract-version case. |
 | `REPO-005` | The fixtures under `tests/fixtures/documents/` are language-neutral JSON, and both contract runners read them. | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`. |
 | `TEST-002` | The fixtures under `tests/fixtures/documents/` are language-neutral JSON. | `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`. |

@@ -3,10 +3,19 @@
 The package exposes the immutable document model of the IR. The model
 serializes to the language-neutral document IR and reads it back, and the
 validation engine checks the semantic rules of a document. The fluent
-builder is the primary API of the SDK, and the emitter turns a document into
-Typst source. The compiler adapter is not part of this release.
+builder is the primary API of the SDK, the emitter turns a document into
+Typst source, and the asset layer resolves the files that a document
+references. The compiler adapter is not part of this release.
 """
 
+from typcast.assets import (
+    AssetConfig,
+    AssetPlan,
+    ResolvedAsset,
+    StagedAsset,
+    resolve_assets,
+    stage_assets,
+)
 from typcast.builder import (
     DocumentBuilder,
     bold,
@@ -21,9 +30,17 @@ from typcast.builder import (
 )
 from typcast.diagnostics import (
     ApiUsageError,
+    AssetError,
+    CODE_ASSET_NOT_FOUND,
+    CODE_ASSET_SPECIAL_FILE,
+    CODE_ASSET_TRAVERSAL,
+    CODE_ASSET_UNREADABLE,
+    CODE_ASSET_UNSAFE_PATH,
     CODE_EMIT_INVARIANT,
     CODE_EMIT_UNKNOWN_TYPE,
     CODE_EMIT_UNSAFE_VALUE,
+    CODE_INVALID_ASSET_ROOT,
+    CODE_OUTPUT_NOT_WRITTEN,
     CODE_SCHEMA_UNSUPPORTED_KEYWORD,
     CODE_SCHEMA_VIOLATION,
     ConfigError,
@@ -68,8 +85,18 @@ from typcast.version import SCHEMA_VERSION, __version__
 
 __all__ = [
     "ApiUsageError",
+    "AssetConfig",
+    "AssetError",
+    "AssetPlan",
     "Block",
     "Bold",
+    "CODE_ASSET_NOT_FOUND",
+    "CODE_ASSET_SPECIAL_FILE",
+    "CODE_ASSET_TRAVERSAL",
+    "CODE_ASSET_UNREADABLE",
+    "CODE_ASSET_UNSAFE_PATH",
+    "CODE_INVALID_ASSET_ROOT",
+    "CODE_OUTPUT_NOT_WRITTEN",
     "CODE_SCHEMA_UNSUPPORTED_KEYWORD",
     "CODE_SCHEMA_VIOLATION",
     "CODE_EMIT_INVARIANT",
@@ -97,9 +124,11 @@ __all__ = [
     "Paragraph",
     "RawBlock",
     "RawSpan",
+    "ResolvedAsset",
     "SCHEMA_VERSION",
     "SerializationError",
     "Span",
+    "StagedAsset",
     "Table",
     "TableColumn",
     "Text",
@@ -115,6 +144,8 @@ __all__ = [
     "link",
     "monospace",
     "raw_inline",
+    "resolve_assets",
+    "stage_assets",
     "text",
     "validate_document",
     "validate_schema",

@@ -70,18 +70,18 @@ root.
 
 | Check | Result |
 |---|---|
-| `bazel build //...` | Pass, 145 targets. |
-| `bazel test //...` | Pass, 43 of 43 test targets of the 53 test rules, because the ten transitive type-check rules are tagged `manual`: 16 unittest cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, 1 documentation check, 1 schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 4 schema stage cases, and the TypeScript model, validation, builder, schema, emitter, contract, and type-check targets. |
+| `bazel build //...` | Pass, 141 targets. |
+| `bazel test //...` | Pass, 49 of 49 test targets of the 61 test rules, because the twelve transitive type-check rules are tagged `manual`: 16 unittest cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, 1 documentation check, 1 schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 4 schema stage cases, and the TypeScript model, validation, builder, schema, emitter, asset, contract, and type-check targets. |
 | `bazel build //specs/schemas:schema_bundle` | Pass, 6 schema files. |
 | `bazel build //specs/schemas:schema_manifest` | Pass, 6 paths. |
 | `bazel build //specs/schemas:archive` | Pass, 6 members, deterministic gzip tarball. |
 | `bazel test //specs/schemas:schema_tests` | Pass, 6 bundle files, 0 violations. |
 | `bazel test //specs/schemas:release_tag_tests` | Pass, 4 cases. |
-| `bazel test //scripts:docs_checks` | Pass, 61 files, 487 requirements, and 3 workflows checked, 0 errors. |
+| `bazel test //scripts:docs_checks` | Pass, 62 files, 490 requirements, and 3 workflows checked, 0 errors. |
 | `bazel test //scripts/tests:version_tests` | Pass, 15 cases. |
 | `bazel test //scripts/tests:release_tests` | Pass, 20 cases. |
 | `bazel test //scripts/tests:release_flow_tests` | Pass, 6 cases. |
-| `bazel run //scripts:repository_checks` | Pass, 2 spec files, 64 SDK files, 13 gate files, 81 Python modules, 21 test modules, 2 toolchain files, 3 TypeScript files, 2 SDK versions, 27 decision records, 123 Bazel package files, 0 errors. |
+| `bazel run //scripts:repository_checks` | Pass, 2 spec files, 76 SDK files, 13 gate files, 87 Python modules, 23 test modules, 2 toolchain files, 3 TypeScript files, 2 SDK versions, 28 decision records, 136 Bazel package files, 0 errors. |
 | `bazel test //scripts/tests:repository_tests` | Pass, 47 cases. |
 | `bazel test //scripts/tests:docs_tests` | Pass, 32 cases. |
 | `bazel test //scripts/tests:link_tests` | Pass, 4 cases. |
@@ -108,8 +108,12 @@ root.
 | `bazel test //packages/typescript:emitter_test_run` | Pass. |
 | `bazel test //tests/contract:typst_py` | Pass, 5 cases and 11 valid documents. |
 | `bazel test //tests/contract:typst_ts_test` | Pass, 11 valid documents. |
+| `bazel test //packages/python/tests:asset_tests` | Pass, 29 cases. |
+| `bazel test //packages/typescript:asset_test_run` | Pass. |
+| `bazel test //tests/contract:assets_py` | Pass, 4 cases and 12 cases of the manifest. |
+| `bazel test //tests/contract:assets_ts_test` | Pass, 12 cases of the manifest. |
 | `bazel run //scripts:check_links` | Pass, 4 external links checked, 0 unreachable. |
-| `bazel query "kind(rule, //...)"` | 145 rules; 53 test rules, 10 of them tagged `manual`. |
+| `bazel query "kind(rule, //...)"` | 165 rules; 61 test rules, 12 of them tagged `manual`. |
 | `--test_filter` on the unittest target | Ignored; all 16 cases run. |
 
 The schema bundle contains:
@@ -169,14 +173,15 @@ bazel-bin/specs/schemas/
 | `//specs/schemas:release_tag_tests` | `py_test` | Validate the release tag pattern of the contract. |
 | `//specs/schemas/definitions:bound_schema` | `typcast_schema_copy` | Stage the bound schema. |
 | `//specs/schemas/definitions:node_schema` | `typcast_schema_copy` | Stage the node schema. |
-| `//packages/python:typcast` | `py_library` | Python SDK with the immutable document model, the validation engine, the fluent builder, the validation against the schema contract, and the Typst emitter. |
+| `//packages/python:typcast` | `py_library` | Python SDK with the immutable document model, the validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, and the asset layer. |
 | `//packages/python:schema_sources` | `typcast_schema_source` | Embed the built schema bundle into a source file of the Python SDK. |
 | `//packages/python/tests:model_tests` | `py_test` | One hundred twenty-five document model unit tests. |
 | `//packages/python/tests:validation_tests` | `py_test` | Twenty-eight validation engine unit tests. |
 | `//packages/python/tests:builder_tests` | `py_test` | Seventy-one fluent builder unit tests. |
 | `//packages/python/tests:schema_tests` | `py_test` | Eleven schema validation unit tests. |
 | `//packages/python/tests:emitter_tests` | `py_test` | Thirty Typst emitter unit tests. |
-| `//packages/typescript:typcast` | `ts_project` | TypeScript SDK with the immutable document model, the validation engine, the fluent builder, the validation against the schema contract, and the Typst emitter. |
+| `//packages/python/tests:asset_tests` | `py_test` | Twenty-nine asset layer unit tests. |
+| `//packages/typescript:typcast` | `ts_project` | TypeScript SDK with the immutable document model, the validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, and the asset layer. |
 | `//packages/typescript:schema_sources` | `typcast_schema_source` | Embed the built schema bundle into a source file of the TypeScript SDK. |
 | `//packages/typescript:typcast_types` | `filegroup` | TypeScript declaration outputs. |
 | `//packages/typescript:model_test` | `ts_project` | Compiles the document model unit tests. |
@@ -189,6 +194,8 @@ bazel-bin/specs/schemas/
 | `//packages/typescript:schema_test_run` | `js_test` | Runs the schema validation unit tests. |
 | `//packages/typescript:emitter_test` | `ts_project` | Compiles the Typst emitter unit tests. |
 | `//packages/typescript:emitter_test_run` | `js_test` | Runs the Typst emitter unit tests. |
+| `//packages/typescript:asset_test` | `ts_project` | Compiles the asset layer unit tests. |
+| `//packages/typescript:asset_test_run` | `js_test` | Runs the asset layer unit tests. |
 | `//tests/fixtures:documents` | `filegroup` | The shared document IR fixtures. |
 | `//tests/fixtures:document_fixtures` | `js_library` | The fixtures for the JavaScript toolchain. |
 | `//tests/fixtures:expected_documents` | `filegroup` | The golden Typst files of the emitter. |
@@ -199,6 +206,8 @@ bazel-bin/specs/schemas/
 | `//tests/fixtures:builder_fixtures` | `js_library` | The builder fixtures for the JavaScript toolchain. |
 | `//tests/fixtures:schema_documents` | `filegroup` | The shared schema fixtures. |
 | `//tests/fixtures:schema_fixtures` | `js_library` | The schema fixtures for the JavaScript toolchain. |
+| `//tests/fixtures:asset_documents` | `filegroup` | The shared asset fixtures. |
+| `//tests/fixtures:asset_fixtures` | `js_library` | The asset fixtures for the JavaScript toolchain. |
 | `//tests/contract:contract_ts` | `ts_project` | Compiles the TypeScript contract runner. |
 | `//tests/contract:contract_ts_test` | `js_test` | Runs the TypeScript contract runner. |
 | `//tests/contract:contract_py` | `py_test` | Runs the Python contract runner. |
@@ -214,6 +223,9 @@ bazel-bin/specs/schemas/
 | `//tests/contract:typst_ts` | `ts_project` | Compiles the TypeScript emitter contract runner. |
 | `//tests/contract:typst_ts_test` | `js_test` | Runs the TypeScript emitter contract runner. |
 | `//tests/contract:typst_py` | `py_test` | Runs the Python emitter contract runner. |
+| `//tests/contract:assets_ts` | `ts_project` | Compiles the TypeScript asset contract runner. |
+| `//tests/contract:assets_ts_test` | `js_test` | Runs the TypeScript asset contract runner. |
+| `//tests/contract:assets_py` | `py_test` | Runs the Python asset contract runner. |
 | `//tests/schema:schema_py` | `py_test` | Checks the embedded schema contract and the document fixtures against it. |
 
 Two convenience filegroups, `//specs/schemas/templates/api/types:schema_templates`

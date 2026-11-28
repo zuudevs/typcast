@@ -4,16 +4,23 @@
  * The package exposes the immutable document model of the IR. The model
  * serializes to the language-neutral document IR and reads it back, and the
  * validation engine checks the semantic rules of a document. The fluent
- * builder is the primary API of the SDK, and the emitter turns a document
- * into Typst source. The compiler adapter is not part of this release.
+ * builder is the primary API of the SDK, the emitter turns a document
+ * into Typst source, and the asset layer resolves the files that a document
+ * references. The compiler adapter is not part of this release.
  */
 
 export {
+  CODE_ASSET_NOT_FOUND,
+  CODE_ASSET_SPECIAL_FILE,
+  CODE_ASSET_TRAVERSAL,
+  CODE_ASSET_UNREADABLE,
+  CODE_ASSET_UNSAFE_PATH,
   CODE_EMPTY_CONTENT,
   CODE_EMIT_INVARIANT,
   CODE_EMIT_UNKNOWN_TYPE,
   CODE_EMIT_UNSAFE_VALUE,
   CODE_INVALID_ARGUMENT,
+  CODE_INVALID_ASSET_ROOT,
   CODE_INVALID_DATE,
   CODE_INVALID_ENUM,
   CODE_INVALID_HEADING_LEVEL,
@@ -24,6 +31,7 @@ export {
   CODE_MALFORMED_JSON,
   CODE_MODULE_ALIAS_AND_ITEMS,
   CODE_NOT_SERIALIZABLE,
+  CODE_OUTPUT_NOT_WRITTEN,
   CODE_RAW_TOO_LARGE,
   CODE_REQUIRED_FIELD,
   CODE_ROOT_SHAPE,
@@ -34,6 +42,7 @@ export {
   CODE_UNKNOWN_FIELD,
   CODE_UNSUPPORTED_VERSION,
   ApiUsageError,
+  AssetError,
   ConfigError,
   EmitError,
   PHASE_API,
@@ -51,6 +60,21 @@ export {
   ValidationError,
 } from "./diagnostics.js";
 export type { Diagnostic, SourceLocation } from "./diagnostics.js";
+export {
+  MAX_ASSET_PATH_LENGTH,
+  MAX_IMAGE_BYTES,
+  MAX_MODULE_BYTES,
+  MAX_TOTAL_ASSET_BYTES,
+  AssetPlan,
+  normalizeAssetPath,
+  resolveAssets,
+  stageAssets,
+} from "./assets/index.js";
+export type {
+  AssetOptions,
+  ResolvedAsset,
+  StagedAsset,
+} from "./assets/index.js";
 export {
   DocumentBuilder,
   bold,

@@ -207,6 +207,9 @@ keeps its own error contract. The decision is recorded in ADR-0027.
 | `TYPCAST-IO-0005` | error | io | Output could not be written. |
 | `TYPCAST-IO-0006` | error | io | Asset path is a directory or special file. |
 
+The asset layer reports the diagnostics of this family with the phase `io`. The
+decision is recorded in ADR-0029.
+
 ### Configuration
 
 | Code | Severity | Phase | Meaning |
@@ -289,6 +292,37 @@ Rules:
   document, because the model and the reader reject such a node before it
   reaches the emitter.
 - Two SDKs report the same diagnostic for the same document.
+
+## IO diagnostics
+
+The asset layer reports the diagnostics of the family `TYPCAST-IO-*` with the
+phase `io`. The details of every diagnostic of the family name the file that
+the layer cannot use, so that a caller can act on the file without reading the
+message.
+
+| Code | Path | Details | Message |
+|---|---|---|---|
+| `TYPCAST-IO-0001` | The node that holds the path. | `path` is the normalized relative path of the file. | `'/contents/0/path' names the file 'figures/missing.png', which does not exist.` |
+| `TYPCAST-IO-0002` | The node that holds the path. | `path` is the normalized relative path, and `reason` is `traversal` for a `..` segment or `outside_root` for a file outside the root. | `'/contents/0/path' must not hold a '..' segment.` |
+| `TYPCAST-IO-0003` | The node that holds the path. | `reason` is `absolute`, `uri`, `empty_segment`, `dot_segment`, or `control`, and `value` is the rejected value. | `'/contents/0/path' must be a relative path, got an absolute path.` |
+| `TYPCAST-IO-0004` | The node that holds the path, or `null` for a limit of the whole document. | `path` is the normalized relative path, `limit` is the broken limit, and `bytes` or `length` is the size or the length that broke it. | `'/contents/0/path' names the file 'figures/revenue.png', which holds more than 52428800 bytes.` |
+| `TYPCAST-IO-0005` | `null`. | `path` is the relative path of the file that could not be written. | `'figures/revenue.png' could not be written: the file cannot be read.` |
+| `TYPCAST-IO-0006` | The node that holds the path. | `path` is the normalized relative path of the file. | `'/contents/0/path' names the file 'figures', which is not a regular file.` |
+| `TYPCAST-CONFIG-0001` | `/asset_root`. | `reason` is `missing`, `not_a_directory`, or `unreadable`, and `value` is the rejected root. | `'/asset_root' does not exist.` |
+
+Rules:
+
+- The layer raises one `AssetError` with one diagnostic. It returns no partial
+  plan, and it reports one problem at a time, because a caller that receives the
+  plan fixes the first problem and resolves again.
+- The `path` of a diagnostic of the resolution is the JSON Pointer of the node
+  that holds the path, such as `/contents/0/path` or `/modules/0/path`. The
+  `path` of a diagnostic of the staging is `null`, because the failure is not
+  tied to a node of the document, and the relative path of the file is in the
+  details.
+- A reason of the host is never in the message. The message names the reason in
+  the words of the contract, so that two SDKs report the same message.
+- Two SDKs report the same diagnostic for the same document and the same root.
 
 ## Error classes
 
@@ -390,6 +424,7 @@ parsers of the two runtimes word their reason differently.
 | DIAG-018 | The semantic validation engine MUST report every problem it finds and MUST report the diagnostics in the order of the document. | IMPLEMENTED | `//packages/python/tests:validation_tests` and `//packages/typescript:validation_test_run`; the order cases of both SDKs, and the fixtures of `//tests/contract:validation_py` and `//tests/contract:validation_ts_test`. |
 | DIAG-019 | The validation of an instance against the JSON Schema contract MUST use the family `TYPCAST-SCH-*` with the phase `validation`, MUST name the keyword of the broken rule in the details, and MUST report the same diagnostics in both SDKs. | IMPLEMENTED | `//packages/python/tests:schema_tests` and `//packages/typescript:schema_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:schema_py` and `//tests/contract:schema_ts_test`. |
 | DIAG-020 | The emitter MUST use the family `TYPCAST-EMIT-*` with the phase `emit`, MUST name the node that it cannot emit in the path and in the details, and MUST report the same diagnostic in both SDKs. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the diagnostic cases of both SDKs. |
+| DIAG-021 | The asset layer MUST use the family `TYPCAST-IO-*` with the phase `io`, MUST name the node that holds the path in the path and the file in the details, and MUST report the same diagnostic in both SDKs. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the diagnostic cases of both SDKs, and the fixtures of `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
 
 ## Open questions
 
@@ -407,3 +442,4 @@ parsers of the two runtimes word their reason differently.
 - [ADR-0026](../decisions/ADR-0026-semantic-validation-engine-configuration-and-build.md)
 - [ADR-0027](../decisions/ADR-0027-instance-validation-against-the-json-schema-contract.md)
 - [ADR-0028](../decisions/ADR-0028-typst-emitter.md)
+- [ADR-0029](../decisions/ADR-0029-asset-layer.md)

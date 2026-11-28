@@ -15,7 +15,32 @@ declare module "node:fs" {
     path: string,
     options: { readonly recursive: boolean },
   ): string[];
-  export function statSync(path: string): { isFile(): boolean };
+  export function readdirSync(
+    path: string,
+    options: { readonly withFileTypes: boolean },
+  ): readonly {
+    readonly name: string;
+    isDirectory(): boolean;
+    isFile(): boolean;
+  }[];
+  export function statSync(path: string): {
+    readonly size: number;
+    isFile(): boolean;
+  };
+  export function mkdirSync(
+    path: string,
+    options: { readonly recursive: boolean },
+  ): void;
+  export function copyFileSync(source: string, destination: string): void;
+  export function mkdtempSync(prefix: string): string;
+  export function rmSync(
+    path: string,
+    options: { readonly recursive: boolean; readonly force: boolean },
+  ): void;
+}
+
+declare module "node:os" {
+  export function tmpdir(): string;
 }
 
 declare module "node:path" {

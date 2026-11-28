@@ -68,3 +68,16 @@ py_test(
         "//packages/python:typcast",
     ],
 )
+
+# The unit tests of the asset layer.
+py_test(
+    name = "asset_tests",
+    size = "small",
+    srcs = [
+        "test_assets.py",
+    ],
+    main = "test_assets.py",
+    deps = [
+        "//packages/python:typcast",
+    ],
+)
