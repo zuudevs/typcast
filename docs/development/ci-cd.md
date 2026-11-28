@@ -2,7 +2,7 @@
 
 Status: PROPOSED
 Scope: Normative
-Last updated: 2026-11-24
+Last updated: 2026-11-28
 
 ## Purpose
 
@@ -11,8 +11,8 @@ and release. The MVP uses three separate workflows so that publishing
 credentials are never available to pull request code.
 
 The three workflow files exist. They build, test, and check the repository, and
-the release lane verifies the release. The publishing jobs are not part of them
-yet, because the packaging targets do not exist.
+the release lane verifies the release, installs the artifacts, publishes them
+to PyPI and to npm, and creates the GitHub Release.
 
 ## Workflow overview
 
@@ -50,7 +50,7 @@ flowchart TD
 |---|---|---|
 | `.github/workflows/pr.yml` | `pull_request` on `main`, manual | `Build`, `Test`, `Clean build`, `Documentation gate`, `Repository checks`, `Link check`, `Dependency review` |
 | `.github/workflows/main.yml` | `push` to `main`, manual | The same six jobs |
-| `.github/workflows/release.yml` | `push` of a `v*` tag, manual | `Verify`, `Published schema bundle` |
+| `.github/workflows/release.yml` | `push` of a `v*` tag, manual | `Verify`, `Published schema bundle`, `Install test`, `Package`, `Publish to PyPI`, `Publish to npm`, `Create the GitHub Release` |
 
 Every job installs Bazelisk and reads the Bazel version from `.bazelversion`.
 The `Build` and `Test` jobs run on `windows-latest` and `ubuntu-latest`. The
@@ -70,8 +70,10 @@ vulnerabilities that the pull request introduces.
 The release lane checks the version consistency of the manifests and the tag,
 it builds and tests the tagged commit, it compares the published schema bundle
 of the tagged commit with the build, and it fetches every published schema from
-its versioned raw URL. It does not publish; the publishing jobs arrive with
-the packaging targets.
+its versioned raw URL. It then installs the artifacts in clean environments,
+publishes them to PyPI and to npm, and creates the GitHub Release. The
+publishing jobs use the protected environment `release`, and the lane has no
+trigger for a pull request.
 
 The actions are pinned to commit SHAs, and the repository gate rejects a
 workflow that uses a tag or a branch.
@@ -174,7 +176,10 @@ Jobs:
     the release bundle.
 11. Record the Typst version used for verification.
 
-Permissions:
+The workflow declares the permissions of every job. The jobs of the gates read
+the repository, the jobs that publish to a registry need the identity token of
+the workflow, and the job that creates the GitHub Release needs the write
+access to the contents of the repository.
 
 ```yaml
 permissions:
@@ -282,9 +287,9 @@ cache or on untracked files.
 | Cache | Bazel cache per operating system, keyed by version, lockfile, and build files. |
 | Matrix | The operating system dimension. The runtime dimensions wait for the SDK. |
 | Action pinning | Every action is pinned to a commit SHA. The repository gate enforces it. |
-| Release lane | Verifies the version, the tagged build, the published bundle, the archive of the published bundle, and the raw URLs. It does not publish. |
-| Release environment | None. |
-| Trusted publishing | None. |
+| Release lane | Verifies the version, the tagged build, the published bundle, the archive of the published bundle, and the raw URLs. It installs the artifacts, publishes them to PyPI and to npm, and creates the GitHub Release. |
+| Release environment | The publishing jobs use the environment `release`. The environment is a repository setting, and the maintainers create it with the required reviewers. |
+| Trusted publishing | The publication to PyPI uses the trusted publishing of the registry with the identity token of the workflow. The publication to npm uses the token of the environment with the provenance of the registry. |
 | Required checks | The eight checks of the pull request lane. The branch protection of `main` requires them. The link check runs as well, but it reports warnings only and is not required. |
 | Published schema bundle | None; the preparation command exists, but no release commit exists yet. |
 | Dependency updates | Dependabot is enabled, and `.github/dependabot.yml` covers every dependency manifest. The security updates are enabled in the settings of the repository. |
@@ -302,25 +307,25 @@ starts with the current `.bazelrc`.
 | CI-002 | PR workflows MUST have read-only permissions. | IMPLEMENTED | `permissions: contents: read` in `pr.yml` and `main.yml`; the repository gate rejects write access in a pull request workflow. |
 | CI-003 | PR workflows MUST NOT access publishing secrets. | IMPLEMENTED | No workflow reads a secret; the repository gate rejects a secret in a pull request workflow. |
 | CI-004 | Main integration MUST run on every push to `main`. | IMPLEMENTED | `.github/workflows/main.yml`. |
-| CI-005 | Release MUST run only on `v*` tags with manual approval. | CONFIRMED | The tag trigger is implemented. The protected environment is a repository setting and is not configured. |
-| CI-006 | Release MUST verify version consistency before publishing. | CONFIRMED | `//scripts:check_version` and the release lane. The publishing step does not exist yet. |
-| CI-007 | Release MUST build artifacts from the tagged commit. | CONFIRMED | Release check. |
-| CI-008 | Release MUST run install tests before publishing. | CONFIRMED | Release check. |
-| CI-009 | Release MUST use OIDC or environment secrets, never repository secrets. | CONFIRMED | Workflow review. |
+| CI-005 | Release MUST run only on `v*` tags with manual approval. | CONFIRMED | The tag trigger and the absence of a pull request trigger are implemented. The manual approval is a repository setting: the maintainers create the protected environment `release` with the required reviewers. |
+| CI-006 | Release MUST verify version consistency before publishing. | IMPLEMENTED | `//scripts:check_version` and the `verify` job of the release lane; the publishing jobs need that job. |
+| CI-007 | Release MUST build artifacts from the tagged commit. | IMPLEMENTED | Every job of the release lane checks out the tagged commit, and the `package` job builds the artifacts from it. |
+| CI-008 | Release MUST run install tests before publishing. | IMPLEMENTED | The `install` job of the release lane, and the `needs` of the publishing jobs. |
+| CI-009 | Release MUST use OIDC or environment secrets, never repository secrets. | IMPLEMENTED | The `publish-pypi` job uses the identity token of the workflow with the trusted publishing of the registry, and the `publish-npm` job reads the token of the environment. |
 | CI-010 | Bazel cache MUST be separated by OS. | IMPLEMENTED | The cache key of the workflows holds the operating system and the architecture. |
 | CI-011 | Cache keys MUST include Bazel version and lockfile. | IMPLEMENTED | The cache key hashes `.bazelversion`, `MODULE.bazel.lock`, and the build files. |
 | CI-012 | CI MUST run on Windows and Linux. | IMPLEMENTED | The build and test lanes run on `windows-latest` and `ubuntu-latest`; the first run passed on both. |
 | CI-013 | Compiler integration MUST run on main and release. | CONFIRMED | Matrix review. |
 | CI-014 | Documentation gate MUST run on PRs and main. | IMPLEMENTED | The `Documentation gate` job of `pr.yml` and `main.yml`. |
 | CI-015 | Security checks MUST run on PRs where available. | IMPLEMENTED | The `Dependency review` job of `pr.yml` reviews the dependency graph of the pull request, and the secret scanning and the push protection are enabled in the settings of the repository. |
-| CI-016 | Release MUST attach checksums and SBOM. | CONFIRMED | Release check. |
+| CI-016 | Release MUST attach checksums and SBOM. | IMPLEMENTED | The `package` job of the release lane writes `SHA256SUMS` and the bill of materials, and the `release` job attaches them. |
 | CI-017 | Release MUST use a concurrency lock. | IMPLEMENTED | The release workflow uses one concurrency group per tag and does not cancel a run. |
 | CI-018 | CI artifacts MUST have documented retention. | CONFIRMED | This document. |
 | CI-019 | Third-party actions MUST be pinned. | IMPLEMENTED | Every action is pinned to a commit SHA; the repository gate rejects a tag or a branch. |
-| CI-020 | CI MUST NOT publish from pull requests. | IMPLEMENTED | No workflow publishes; the pull request workflow has read-only permissions. |
+| CI-020 | CI MUST NOT publish from pull requests. | IMPLEMENTED | Only the release lane publishes, and it has no trigger for a pull request; the pull request workflow has read-only permissions. |
 | CI-021 | CI MUST report test results and logs for failures. | IMPLEMENTED | The Bazel test lane prints the output of every failing test, through `test --test_output=errors` in `.bazelrc`. |
 | CI-022 | CI MUST NOT print secrets or document content. | CONFIRMED | Review. |
-| CI-023 | The release environment MUST require manual approval. | CONFIRMED | Environment settings. |
+| CI-023 | The release environment MUST require manual approval. | CONFIRMED | Environment settings. The workflow uses the environment `release`, and the maintainers create it with the required reviewers. |
 | CI-024 | The CI matrix MUST cover Windows and Linux, Python 3.11 to 3.14, Node.js 22 and 24, and Typst 0.15.1, with the pull request lane limited to the minimum and newest Python versions. | CONFIRMED | Matrix review. |
 | CI-025 | The workflow files MUST be added in a separate implementation change. | IMPLEMENTED | The three workflow files are in their own commits. |
 | CI-026 | The release lane MUST verify that the tagged commit contains the complete published schema bundle and that every published schema resolves at its versioned raw URL. | IMPLEMENTED | The release lane runs `publish_schemas check`, `compare-archives`, and `publish_schemas verify`. The rehearsal `//scripts/tests:release_flow_tests` runs the path against the built bundle. |
@@ -330,7 +335,7 @@ starts with the current `.bazelrc`.
 
 ## Open questions
 
-- Which release environment protects the publishing jobs, and who approves it?
+- Which maintainers approve the protected environment `release`?
 - Is a self-hosted runner needed for stable benchmarks?
 - Is npm trusted publishing available for the chosen account?
 - Which dependency review and secret scanning settings are enabled on the
@@ -346,3 +351,4 @@ starts with the current `.bazelrc`.
 - [ADR-0009](../decisions/ADR-0009-three-workflows-and-disk-cache.md)
 - [ADR-0018](../decisions/ADR-0018-toolchain-and-ci-matrix.md)
 - [ADR-0022](../decisions/ADR-0022-release-artifacts-schema-distribution-and-response-policy.md)
+- [ADR-0031](../decisions/ADR-0031-packaging-and-publication.md)

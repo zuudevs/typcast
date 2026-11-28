@@ -42,11 +42,12 @@ compiler remains an external executable with an explicit compatibility range.
 |---|---|---|
 | Contract sources | JSON Schema templates, static schemas, CSV catalogs | Implemented; the bundle implements the document IR and passes the contract test. |
 | Code generator | Expand CSV placeholders into JSON Schema | Implemented in `tools/codegen/`. |
-| Bazel rules | Build schema artifacts and package targets | Schema rules implemented; packaging rules absent. |
-| Python SDK | Model, builder, validation, emitter, compiler adapter | The model, the JSON serialization, the semantic validation engine, and the fluent builder are implemented. The emitter and the compiler adapter are not. |
-| TypeScript SDK | Model, builder, validation, emitter, compiler adapter | The model, the JSON serialization, the semantic validation engine, and the fluent builder are implemented. The emitter and the compiler adapter are not. |
-| Shared fixtures | Cross-language documents and expected `.typ` output | The document fixtures, the validation fixtures, and the builder fixtures are implemented. The expected `.typ` output is not. |
-| Compiler adapter | Discover, validate, execute, and map Typst CLI results | Not implemented. |
+| Bazel rules | Build schema artifacts and package targets | Schema, publication, and packaging rules implemented. |
+| Python SDK | Model, builder, validation, emitter, compiler adapter | The model, the JSON serialization, the semantic validation engine, the validation against the schema contract, the fluent builder, the emitter, the asset layer, and the compiler adapter are implemented. |
+| TypeScript SDK | Model, builder, validation, emitter, compiler adapter | The model, the JSON serialization, the semantic validation engine, the validation against the schema contract, the fluent builder, the emitter, the asset layer, and the compiler adapter are implemented. |
+| Shared fixtures | Cross-language documents and expected `.typ` output | The document fixtures, the validation fixtures, the builder fixtures, the schema fixtures, the asset fixtures, the compiler fixtures, and the expected `.typ` output are implemented. |
+| Compiler adapter | Discover, validate, execute, and map Typst CLI results | Implemented in both SDKs. |
+| Package builder | Build the wheel, the source distribution, and the npm package | Implemented in `tools/packaging/`. The artifacts are deterministic. |
 | Documentation | Product, contract, and engineering specifications | This document set. |
 
 ## Data flow

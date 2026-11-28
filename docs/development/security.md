@@ -159,9 +159,9 @@ with the classification.
 | No `SECURITY.md` | No disclosure channel. | CLOSED. `SECURITY.md` present. |
 | No secret scanning configuration | Leaks are not detected. | CLOSED. Secret scanning and push protection are enabled in the settings of the repository. |
 | No dependency update bot | Vulnerabilities age. | CLOSED. The security updates of Dependabot are enabled, and `.github/dependabot.yml` covers every dependency manifest. |
-| No SBOM | Release lacks supply-chain record. | OPEN |
-| No checksums | Artifacts are not independently verifiable. | OPEN |
-| No release environment | Publishing is not protected. | OPEN |
+| No SBOM | Release lacks supply-chain record. | CLOSED. The builder writes a CycloneDX 1.6 JSON bill of materials, and the release lane attaches it. |
+| No checksums | Artifacts are not independently verifiable. | CLOSED. The builder writes `SHA256SUMS`, and the release lane attaches it. |
+| No release environment | Publishing is not protected. | OPEN. The publishing jobs use the protected environment `release`, and the maintainers create it with the required reviewers. |
 | `.gitignore` lacks `.env` | Accidental secret commit risk. | CLOSED. The ignore file holds the `.env` and `.env.*` patterns, and the repository checks enforce it. |
 | Raw Typst not sandboxed | Untrusted raw input is dangerous. | CONFIRMED limitation |
 
@@ -177,8 +177,8 @@ with the classification.
 | SEC-006 | Dependencies MUST be reviewed before addition. | CONFIRMED | Process review. |
 | SEC-007 | Dependency updates MUST be automated where supported. | IMPLEMENTED | The settings of the repository enable the security updates of Dependabot, and `.github/dependabot.yml` covers every dependency manifest; `//scripts:repository_checks` rejects a manifest that no update covers. |
 | SEC-008 | A license inventory MUST exist for direct dependencies. | CONFIRMED | Release check. |
-| SEC-009 | A SBOM MUST be attached to each release. | CONFIRMED | Release check. |
-| SEC-010 | SHA-256 checksums MUST be published for artifacts. | CONFIRMED | Release check. |
+| SEC-009 | A SBOM MUST be attached to each release. | IMPLEMENTED | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`, and the `release` job of the release lane attaches the file. |
+| SEC-010 | SHA-256 checksums MUST be published for artifacts. | IMPLEMENTED | `//tools/packaging:build_package checksums`; the checksum case of `//tools/packaging/tests:packaging_tests`, and the `release` job of the release lane attaches the file. |
 | SEC-011 | Release workflows MUST use least privilege. | CONFIRMED | Workflow review. |
 | SEC-012 | Release credentials MUST NOT be stored in the repository. | CONFIRMED | Workflow review. |
 | SEC-013 | The compiler MUST be invoked without a shell. | CONFIRMED | Code review. |
@@ -193,7 +193,7 @@ with the classification.
 | SEC-022 | A dependency with a critical vulnerability MUST block release. | CONFIRMED | Release review. |
 | SEC-023 | Artifact signing and SLSA provenance MUST be Post-MVP. | DEFERRED | Scope review. |
 | SEC-024 | The vulnerability response targets MUST be the ones defined in `SECURITY.md` and in this document. | CONFIRMED | Policy review. |
-| SEC-025 | The SBOM MUST be generated in CycloneDX 1.6 JSON and attached to each release. | CONFIRMED | Release check. |
+| SEC-025 | The SBOM MUST be generated in CycloneDX 1.6 JSON and attached to each release. | IMPLEMENTED | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`. |
 
 ## Open questions
 

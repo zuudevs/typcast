@@ -20,9 +20,10 @@ creating circular dependencies.
 | `specs/schemas/` | Static schemas, schema templates, and the bundle validation test. | The bundle implements the document IR and passes the contract test. |
 | `tools/codegen/` | Python generator for template and CSV expansion. | Implemented with seven unit tests. |
 | `tools/publish/` | Python publisher for the released schema bundle. | Implemented with 23 unit tests. |
-| `bazel/` | Reusable Starlark rules. | Schema and publication rules implemented. |
+| `tools/packaging/` | Python builder for the wheel, the source distribution, and the npm package. | Implemented with 15 unit tests. |
+| `bazel/` | Reusable Starlark rules. | Schema, publication, and packaging rules implemented. |
 | `packages/python/` | Python SDK. | Implemented: the immutable document model, the diagnostics, the JSON serialization, and the semantic validation engine. |
-| `packages/typescript/` | TypeScript and JavaScript SDK. | Implemented: the immutable document model, the diagnostics, the JSON serialization, and the semantic validation engine. The manifest is named `typcast` and is still private. |
+| `packages/typescript/` | TypeScript and JavaScript SDK. | Implemented: the immutable document model, the diagnostics, the JSON serialization, and the semantic validation engine. The manifest is named `typcast` and is not private. |
 | `tests/contract/` | Cross-language contract tests. | Implemented: the Python and the TypeScript runners read the shared fixtures, and the validation runners read the shared validation fixtures. |
 | `tests/fixtures/` | Shared language-neutral fixtures. | Implemented: the document IR fixtures, the validation fixtures, and their manifests. |
 | `tests/integration/` | Compiler, filesystem, and install tests. | Placeholder directory. |
@@ -122,7 +123,8 @@ of a text, and `src/builder/` holds the fluent builder, its span helpers, and
 its table helpers. The package MUST expose ESM entry points, type
 declarations, and compiled JavaScript. The current `package.json` name is
 `typcast`, and the repository checks reject a different name. The manifest is
-still `private`, and that must change before publication.
+not private, so that the registry accepts the package, and the repository
+checks reject a private manifest.
 
 ### `tests/`
 
@@ -204,6 +206,9 @@ Current targets include:
 | `//tools/publish:publish_schemas` | Publisher binary. |
 | `//tools/publish:publish_schemas_lib` | Publisher library. |
 | `//tools/publish/tests:publish_tests` | Forty-five publisher unit tests. |
+| `//tools/packaging:build_package` | Builder of the wheel, the source distribution, and the npm package. |
+| `//tools/packaging:packaging_lib` | Packaging library. |
+| `//tools/packaging/tests:packaging_tests` | Fifteen packaging unit tests. |
 | `//scripts:docs_checks` | Documentation, requirement, and decision checks. |
 | `//scripts:check_links` | External link check of the documents. |
 | `//scripts:prepare_release` | Prepares the release commit of a release. |
@@ -212,7 +217,7 @@ Current targets include:
 | `//scripts/tests:link_tests` | Four external link check tests. |
 | `//scripts/tests:release_flow_tests` | Six release rehearsal tests. |
 | `//scripts/tests:release_tests` | Twenty release preparation tests. |
-| `//scripts/tests:repository_tests` | Forty-seven repository structure check tests. |
+| `//scripts/tests:repository_tests` | Fifty-four repository structure check tests. |
 | `//specs/schemas:schema_bundle` | Six staged or generated schema files. |
 | `//specs/schemas:schema_manifest` | The names of the bundle files. |
 | `//specs/schemas:archive` | The deterministic archive of the bundle. |
@@ -235,10 +240,14 @@ Current targets include:
 | `//tests/contract:validation_ts_test` | The TypeScript validation contract runner. |
 | `//tests/contract:builder_py` | The Python builder contract runner. |
 | `//tests/contract:builder_ts_test` | The TypeScript builder contract runner. |
+| `//packages/python:wheel` | The wheel of the Python SDK. |
+| `//packages/python:sdist` | The source distribution of the Python SDK. |
+| `//packages/typescript:npm_package` | The npm package of the TypeScript SDK. |
+| `//tests/packaging:python_install_test` | Installs the wheel in a clean virtual environment. |
+| `//tests/packaging:npm_install_test` | Installs the npm package in a clean directory. |
 
-The MVP must add packaging targets for the Python wheel and sdist and for the
-npm tarball. The schema archive target exists. Target names are specified in
-`development/release.md`.
+The packaging targets exist, and the release lane publishes their artifacts.
+Target names are specified in `development/release.md`.
 
 ## Generated artifacts
 

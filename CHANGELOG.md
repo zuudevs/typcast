@@ -317,6 +317,53 @@ No release has been published yet. Every change so far is listed under
   command or in the diagnostics of either SDK fails one of the two targets.
 - ADR-0030, which records the compiler adapter, the isolated workspace, and
   the decision to use the codes that the diagnostics document already reserved.
+- A packaging builder, `//tools/packaging:build_package`, and the rules
+  `typcast_wheel`, `typcast_sdist`, and `typcast_npm_package` of
+  `bazel/packaging.bzl`. The builder uses the standard library of Python only,
+  so the build needs no third-party build backend, no package manager, and no
+  network access.
+- The three artifacts of the release: the wheel
+  `//packages/python:wheel`, the source distribution
+  `//packages/python:sdist`, and the npm package
+  `//packages/typescript:npm_package`. The artifacts are deterministic: the
+  member order, the member metadata, and the compression header are fixed, so
+  two builds of the same sources produce the same bytes and the checksum of an
+  artifact is the same on every platform.
+- The manifest of every package is the single source of truth of its metadata.
+  The manifest of the Python SDK names the readme, the license, the files of the
+  license, the authors, the maintainers, the addresses of the project, and the
+  classifiers. The manifest of the npm SDK names the license, the map of the
+  exports with the types, the `main`, the `module`, the `types`, the `files`,
+  the addresses of the project, the runtime of Node.js, and the flag
+  `sideEffects`. The flag `private` is removed, because the registry refuses a
+  private package.
+- The license of the repository travels with both packages. Every package
+  carries a copy of the file `LICENSE`, because the manifest of the Python
+  package names the file of the license with a path that is relative to the
+  package, and the source distribution must be installable on its own. The
+  repository gate rejects a copy that differs from the file of the root.
+- Install tests, `//tests/packaging:python_install_test` and
+  `//tests/packaging:npm_install_test`, which install the wheel in a clean
+  virtual environment and the npm package in a clean directory, and which run
+  a consumer against the installation. The tests need no network access.
+- Unit tests for the packaging builder, `//tools/packaging/tests:packaging_tests`,
+  which cover the archives, the metadata of the Python package, the manifest of
+  the npm package, the checksums, and the bill of materials.
+- The publishing jobs of the release lane. The lane builds the artifacts,
+  installs them, publishes the Python package to PyPI with the trusted
+  publishing of the registry, publishes the npm package to npm with the token
+  of the environment and the provenance of the registry, and creates the GitHub
+  Release with the artifacts, the checksums, the bill of materials, the
+  license, and the changelog. The publishing jobs use the protected environment
+  `release`, and the lane has no trigger for a pull request.
+- The checksums and the bill of materials of the release. The builder writes
+  `SHA256SUMS` in the format of the `sha256sum` tool and a bill of materials
+  in CycloneDX 1.6 JSON, and the identifier of the bill of materials is
+  derived from the name and the version of the release, so two builds of the
+  same release carry the same bill of materials.
+- ADR-0031, which records the packaging and the publication, the deterministic
+  archives, the manifest as the single source of the metadata, and the install
+  tests.
 
 ### Changed
 
@@ -354,6 +401,29 @@ No release has been published yet. Every change so far is listed under
   `API-014`, `API-023`, `API-032`, `DIAG-007`, `DIAG-008`, `DIAG-022`,
   `TEST-021`, `TEST-022`, `TEST-037`, and `ASSET-015` that the compiler
   adapter proves are marked `IMPLEMENTED`.
+- The requirements `REL-005`, `REL-006`, `REL-008`, `REL-009`, `REL-010`,
+  `REL-013`, `REL-014`, `REL-015`, `REL-016`, `REL-017`, `REL-018`, `REL-020`,
+  `REL-022`, `REL-023`, `REL-027`, `REL-028`, `REL-035`, `REL-037`, `REL-038`,
+  `REL-039`, `REL-040`, `BUILD-014`, `BUILD-023`, `API-019`, `API-025`,
+  `API-033`, and `TEST-038` that the packaging and the publication prove are
+  marked `IMPLEMENTED`.
+- The release document names the builder of the artifacts, the rules of the
+  deterministic archives, the install tests, and the jobs of the publishing
+  lane.
+- The build document names the three packaging targets and the command that
+  builds them.
+- The SDK API document names the packaging rules of the two manifests and the
+  requirement `API-033`.
+- The testing document names the two install tests and the packaging tests.
+- The repository architecture document names the builder of the artifacts and
+  drops the note that the npm package is still private.
+- The CI/CD document names the jobs of the publishing lane, and the
+  requirements `CI-006`, `CI-007`, `CI-008`, `CI-009`, and `CI-016` that the
+  publishing lane proves are marked `IMPLEMENTED`.
+- The security document closes the gaps of the bill of materials and of the
+  checksums, and the requirements `SEC-009`, `SEC-010`, and `SEC-025` that the
+  release lane proves are marked `IMPLEMENTED`.
+- The architecture overview names the current state of every component.
 - The emitter document states that the emitter is implemented in both SDKs, and
   it names the rules of the monospace span and of the list markers.
 - The assets document states that the asset layer is implemented in both SDKs,
@@ -602,6 +672,6 @@ No release has been published yet. Every change so far is listed under
 - The project does not validate a schema document against the JSON Schema
   meta-schema yet. That needs a JSON Schema implementation that the repository
   does not depend on.
-- The Typst compiler adapter, the packaging targets for the wheel, the source
-  distribution, and the npm tarball, and the publishing jobs of the release
-  workflow are not implemented.
+- No release exists yet. The packaging, the install tests, and the publishing
+  jobs are implemented, but no tag has been pushed, so no artifact has been
+  published to PyPI or to npm.

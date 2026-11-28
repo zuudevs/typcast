@@ -1,15 +1,16 @@
 # Release
 
-Status: PROPOSED
+Status: CONFIRMED / PROPOSED
 Scope: Normative
-Last updated: 2026-11-24
+Last updated: 2026-11-28
 
 ## Purpose
 
 This document defines how Typcast packages, versions, verifies, and publishes
-the MVP. The verification lane is active in the repository, and the release
-preparation is a repository command. No publishing job is active yet, because
-the packaging targets do not exist.
+the MVP. The verification lane is active in the repository, the packaging
+targets build the three artifacts of the release, and the release lane
+publishes them to PyPI and to npm and creates the GitHub Release. No release
+has run yet, because no tag exists.
 
 ## Release model
 
@@ -43,6 +44,55 @@ gzip-compressed tarball so that it is identical on Windows and Linux. The
 published schema bundle is the same file set, committed to the tagged commit so
 that the versioned raw URLs resolve.
 
+## The packages
+
+The three packages are built by the build of the repository. The rules are in
+`bazel/packaging.bzl`, and the builder is `//tools/packaging:build_package`.
+
+```shell
+bazel build //packages/python:wheel //packages/python:sdist //packages/typescript:npm_package
+```
+
+The builder uses the standard library of Python only, so the build needs no
+third-party build backend, no package manager, and no network access.
+
+The artifacts are deterministic:
+
+| Property | Rule |
+|---|---|
+| Member order | The sorted order of the names. |
+| Member metadata | No modification time, no owner, mode `0644`. |
+| Gzip header | No modification time and no file name. |
+| Zip file | The modification time is the first moment that the format holds, and the system of every member is Unix. |
+| Content | The bytes of the source, unchanged. |
+
+The build writes a directory that holds the artifact, because the name of an
+artifact carries the version of the package, and the version is known when the
+artifact is written and not when the build graph is loaded.
+
+| Target | Artifact | Members |
+|---|---|---|
+| `//packages/python:wheel` | `typcast-<VERSION>-py3-none-any.whl` | The package, the metadata of the distribution, the metadata of the wheel, the license, and the record of the files. |
+| `//packages/python:sdist` | `typcast-<VERSION>.tar.gz` | The manifest, the readme, the license, the metadata of the distribution, and the sources in the layout of the repository. |
+| `//packages/typescript:npm_package` | `typcast-<VERSION>.tgz` | The manifest without the flag `private`, the readme, the license, and the compiled files with their type declarations. |
+
+### The install tests
+
+The release gate runs the install tests before it publishes. The test of the
+wheel creates a clean virtual environment, installs the wheel with the client
+of pip, and runs a consumer against the installation. The test of the npm
+package installs the archive with the client of npm in a clean directory, and
+runs a consumer that imports the package by its name.
+
+```shell
+bazel test //tests/packaging:python_install_test //tests/packaging:npm_install_test
+```
+
+The consumer checks the version of the package, that the package comes from
+the environment of the test, that the license travels with the package, and
+that the public API builds a document and emits its Typst source. The tests
+need no network access.
+
 ## Package metadata
 
 ### Python
@@ -63,6 +113,11 @@ that the versioned raw URLs resolve.
 
 The wheel and sdist must include `LICENSE`.
 
+The manifest names the readme and the files of the license with paths that are
+relative to the package, so every package carries a readme of its own and a
+copy of the file `LICENSE`. The repository gate rejects a copy of the license
+that differs from the file of the root.
+
 ### npm
 
 `packages/typescript/package.json` must include:
@@ -82,9 +137,9 @@ The wheel and sdist must include `LICENSE`.
 
 The npm tarball must include `LICENSE`.
 
-The current manifest name is `typcast` and `private` is `true`. The name must
-stay `typcast`, and the repository checks reject a different one. The
-`private` flag must be removed before publication.
+The current manifest name is `typcast`, and the repository checks reject a
+different one. The `private` flag is removed, because the registry refuses a
+private package.
 
 ## Version consistency
 
@@ -360,6 +415,36 @@ bazel-bin/tools/publish/publish_schemas.exe compare-archives \
     bundle.
 16. Announce the release and record known issues.
 
+## The publishing lane
+
+The lane `.github/workflows/release.yml` runs the gates and then publishes. The
+jobs are:
+
+| Job | Gate or action |
+|---|---|
+| `verify` | The version consistency, the repository checks, the build, and the test lane on Windows and Linux. |
+| `schema` | The published bundle against the build, the archives against each other, and every published schema at its versioned raw URL. |
+| `install` | The install tests of the wheel and of the npm package. |
+| `package` | The build of the artifacts, the assembly of the assets, the checksums, and the bill of materials. |
+| `publish-pypi` | The publication of the wheel and of the source distribution to PyPI. |
+| `publish-npm` | The publication of the npm package to npm. |
+| `release` | The GitHub Release with the artifacts, the checksums, the bill of materials, the license, and the changelog. |
+
+Every job checks out the tagged commit, and the publishing jobs need the jobs
+of the gates. The lane has no trigger for a pull request, so it never
+publishes from a pull request. The publishing jobs use the protected
+environment `release`, so a maintainer approves every publication.
+
+The job that publishes to PyPI uses the trusted publishing of the registry with
+the identity token of the workflow, so no secret of the repository is needed.
+The job that publishes to npm writes the token of the environment into the
+configuration of the client and publishes the archive with the provenance of
+the registry, which needs the identity token of the workflow as well.
+
+The release job attaches the schema archive of the published bundle, the
+checksums of every artifact, and the bill of materials. A pre-release is
+marked as such, so that it is not the latest release.
+
 ## Publishing security
 
 - Prefer PyPI trusted publishing with OIDC.
@@ -382,6 +467,26 @@ bazel-bin/tools/publish/publish_schemas.exe compare-archives \
 - Record the Typst version used for verification.
 - Record the Bazel version and lockfile hash.
 - Artifact signing and SLSA provenance are Post-MVP.
+
+The builder of the artifacts writes the checksums and the bill of materials.
+
+```shell
+bazel-bin/tools/packaging/build_package checksums \
+  --artifact "typcast-1.0.0-py3-none-any.whl=release/typcast-1.0.0-py3-none-any.whl" \
+  --artifact "typcast-1.0.0.tar.gz=release/typcast-1.0.0.tar.gz" \
+  --artifact "typcast-1.0.0.tgz=release/typcast-1.0.0.tgz" \
+  --output release/SHA256SUMS
+bazel-bin/tools/packaging/build_package sbom \
+  --version 1.0.0 \
+  --output release/sbom.cyclonedx.json
+```
+
+The file of the checksums follows the format of the `sha256sum` tool: the
+hash, two spaces, and the name of the file. The bill of materials names the
+two packages and no other component, because the packages have no runtime
+dependency. The identifier of the bill of materials is derived from the name
+and the version of the release, so two builds of the same release carry the
+same bill of materials.
 
 ## Pre-release and stable release
 
@@ -418,20 +523,20 @@ Stable `1.0.0`:
 | Python version | `0.1.0`. |
 | npm version | `0.1.0`. |
 | npm name | `typcast`. The repository checks reject a different name. |
-| npm private | `true`. |
+| npm private | Removed. The repository checks reject a private package. |
 | Schema contract version | `1.0.0`. The publisher replaces it with the release tag. |
-| Packaging targets | None. |
-| Release workflow | `.github/workflows/release.yml` verifies the release. It does not publish yet. |
+| Packaging targets | `//packages/python:wheel`, `//packages/python:sdist`, and `//packages/typescript:npm_package`. The builder is `//tools/packaging:build_package`, and the artifacts are deterministic. |
+| Release workflow | `.github/workflows/release.yml` verifies the release, installs the artifacts, publishes them to PyPI and to npm, and creates the GitHub Release. The publishing jobs use the protected environment `release`. |
 | Version check | `//scripts:check_version` compares the manifests, the contract version of every schema source, and the changelog with the tag. |
 | Release preparation | `//scripts:prepare_release` sets the release version, publishes the bundle, and verifies the result. The command is ready; no release has run. |
 | Changelog | `CHANGELOG.md` present at the repository root. It has no released entry yet. |
-| License | `LICENSE` present at the repository root. |
+| License | `LICENSE` present at the repository root and copied into both packages. The repository checks reject a copy that differs. |
 | Security policy | `SECURITY.md` present at the repository root. |
 | Tag | None. |
 | Schema archive | `//specs/schemas:archive` builds a deterministic gzip tarball of the bundle. The release asset is produced by the same code from the published bundle. |
 | Published schema bundle | None. The publisher and the preparation command exist, but no release commit exists yet. |
 | Schema domain | None. The MVP does not require a dedicated schema domain. |
-| SBOM | None. |
+| SBOM | The builder writes a CycloneDX 1.6 JSON bill of materials. No release asset exists yet, because no release has run. |
 
 ## Requirements
 
@@ -441,38 +546,42 @@ Stable `1.0.0`:
 | REL-002 | Release tags MUST use `vX.Y.Z`. | CONFIRMED | Tag check. |
 | REL-003 | The first stable release MUST be `1.0.0`. | CONFIRMED | Release review. |
 | REL-004 | Pre-releases MUST use `-alpha.N` or `-beta.N`. | CONFIRMED | Tag check. |
-| REL-005 | The release MUST produce a wheel and sdist. | CONFIRMED | Artifact check. |
-| REL-006 | The release MUST produce an npm tarball. | CONFIRMED | Artifact check. |
+| REL-005 | The release MUST produce a wheel and sdist. | IMPLEMENTED | `//packages/python:wheel` and `//packages/python:sdist`; the archive cases of `//tools/packaging/tests:packaging_tests`. |
+| REL-006 | The release MUST produce an npm tarball. | IMPLEMENTED | `//packages/typescript:npm_package`; the package cases of `//tools/packaging/tests:packaging_tests`. |
 | REL-007 | The release MUST produce a schema archive as a gzip-compressed tarball whose bytes are identical on every platform. | CONFIRMED | Artifact check. |
-| REL-008 | The release MUST publish SHA-256 checksums. | CONFIRMED | Artifact check. |
-| REL-009 | The release MUST publish an SBOM. | CONFIRMED | Artifact check. |
-| REL-010 | The release MUST include `LICENSE`. | CONFIRMED | Package check. |
+| REL-008 | The release MUST publish SHA-256 checksums. | IMPLEMENTED | `//tools/packaging:build_package checksums`; the checksum case of `//tools/packaging/tests:packaging_tests`, and the `package` job of the release lane writes `SHA256SUMS`. |
+| REL-009 | The release MUST publish an SBOM. | IMPLEMENTED | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`, and the `package` job of the release lane writes the bill of materials. |
+| REL-010 | The release MUST include `LICENSE`. | IMPLEMENTED | Every artifact carries the license; `//scripts:repository_checks` rejects a copy of the license that differs from the file of the root. |
 | REL-011 | The release MUST include a changelog entry. | CONFIRMED | Release check. |
 | REL-012 | The release MUST verify all package versions and the tag. | IMPLEMENTED | `//scripts:check_version`; the release lane checks out the tag and runs the check. |
-| REL-013 | The release MUST run install tests before publishing. | CONFIRMED | Release check. |
-| REL-014 | The release MUST use OIDC or environment secrets. | CONFIRMED | Workflow review. |
-| REL-015 | The release MUST use a protected environment. | CONFIRMED | Environment settings. |
-| REL-016 | The release MUST NOT publish from a pull request. | CONFIRMED | Workflow review. |
-| REL-017 | The release MUST build from the tagged commit. | CONFIRMED | Release check. |
-| REL-018 | The release MUST NOT publish when a gate fails. | CONFIRMED | Release check. |
+| REL-013 | The release MUST run install tests before publishing. | IMPLEMENTED | The `install` job of the release lane runs `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`, and the publishing jobs need that job. |
+| REL-014 | The release MUST use OIDC or environment secrets. | IMPLEMENTED | The `publish-pypi` job uses the trusted publishing of the registry with the identity token of the workflow, and the `publish-npm` job uses the token of the environment with the provenance of the registry. |
+| REL-015 | The release MUST use a protected environment. | IMPLEMENTED | The publishing jobs of the release lane use the environment `release`. |
+| REL-016 | The release MUST NOT publish from a pull request. | IMPLEMENTED | The release lane has no trigger for a pull request. |
+| REL-017 | The release MUST build from the tagged commit. | IMPLEMENTED | Every job of the release lane checks out the tagged commit. |
+| REL-018 | The release MUST NOT publish when a gate fails. | IMPLEMENTED | The publishing jobs need the jobs of the gates, so a failed gate publishes nothing. |
 | REL-019 | The npm package name MUST be `typcast`. | CONFIRMED | Manifest check. |
-| REL-020 | The npm package MUST not be private. | CONFIRMED | Manifest check. |
+| REL-020 | The npm package MUST not be private. | IMPLEMENTED | The flag `private` is removed from `packages/typescript/package.json`, and `//scripts:repository_checks` rejects a private package. |
 | REL-021 | The Python package name MUST be `typcast`. | CONFIRMED | Manifest check. |
-| REL-022 | The Python package MUST declare Apache-2.0. | CONFIRMED | Manifest check. |
-| REL-023 | The npm package MUST declare Apache-2.0. | CONFIRMED | Manifest check. |
+| REL-022 | The Python package MUST declare Apache-2.0. | IMPLEMENTED | `packages/python/pyproject.toml` declares the license, the metadata of the wheel carries `License-Expression: Apache-2.0`, and `//scripts:repository_checks` reads the manifest. |
+| REL-023 | The npm package MUST declare Apache-2.0. | IMPLEMENTED | `packages/typescript/package.json` declares the license, the npm package carries the license file, and `//scripts:repository_checks` reads the manifest. |
 | REL-024 | The release MUST record the Typst version used for verification. | CONFIRMED | Release notes. |
 | REL-025 | Rollback MUST use a new patch release, not deletion. | CONFIRMED | Process review. |
 | REL-026 | Artifact signing and SLSA provenance MUST be Post-MVP. | DEFERRED | Scope review. |
-| REL-027 | The artifact target names MUST be `//packages/python:wheel`, `//packages/python:sdist`, `//packages/typescript:npm_package`, and `//specs/schemas:archive`. | CONFIRMED | Build review. |
-| REL-028 | The SBOM MUST be generated in CycloneDX 1.6 JSON and attached to the release. | CONFIRMED | Release check. |
+| REL-027 | The artifact target names MUST be `//packages/python:wheel`, `//packages/python:sdist`, `//packages/typescript:npm_package`, and `//specs/schemas:archive`. | IMPLEMENTED | The four targets exist; `bazel build //...` builds every one of them. |
+| REL-028 | The SBOM MUST be generated in CycloneDX 1.6 JSON and attached to the release. | IMPLEMENTED | `//tools/packaging:build_package sbom` writes the document, and the `release` job of the release lane attaches it. |
 | REL-029 | The canonical schema reference MUST be the versioned raw URL `https://raw.githubusercontent.com/zuudevs/typcast/<VERSION>/specs/schemas/<SCHEMA_FILE>`, where `<VERSION>` is the release tag; the MVP MUST NOT require a dedicated schema domain or hosting infrastructure. | CONFIRMED | Release check. |
 | REL-030 | The tagged release commit MUST contain the complete published schema bundle under `specs/schemas/`, so that every schema file is retrievable at its versioned raw URL. | CONFIRMED | The preparation command publishes the bundle; the release lane checks the tagged commit. |
 | REL-031 | A published release tag MUST NOT be moved, reused, or deleted; a schema correction MUST ship in a new release tag. | CONFIRMED | Release check. |
 | REL-032 | The publisher MUST set the `$id` of every published schema to the versioned raw URL of the release tag, MUST publish exactly the files of the bundle, and MUST reject a version that is not a release tag. | IMPLEMENTED | `//tools/publish:publish_schemas`; `//tools/publish/tests:publish_tests`. |
 | REL-033 | The release MUST compare the version of every manifest, the contract version of every schema source, and the changelog with the tag, and MUST fail when one of them differs. | IMPLEMENTED | `//scripts:check_version`; `//scripts/tests:version_tests`; 15 cases. |
 | REL-034 | The release MUST verify that every published schema resolves at its versioned raw URL and serves the content of the tagged commit. | IMPLEMENTED | `publish_schemas verify`; `//tools/publish/tests:publish_tests`. |
-| REL-035 | The release MUST attach the schema archive of the published bundle as a GitHub Release asset, and the archive MUST be byte-identical on every platform. | CONFIRMED | The archive is deterministic and the release lane compares the archives; the asset is attached with the publishing jobs. |
+| REL-035 | The release MUST attach the schema archive of the published bundle as a GitHub Release asset, and the archive MUST be byte-identical on every platform. | IMPLEMENTED | The archive is deterministic and the release lane compares the archives; the `release` job attaches the asset. |
 | REL-036 | The release preparation MUST be a repository command that sets the release version in every manifest and in every schema source, publishes the built bundle under `specs/schemas/`, verifies the version consistency, the published bundle, and the archive, and removes the generated published files from the development branch. | IMPLEMENTED | `//scripts:prepare_release`; `//scripts/tests:release_tests`; 20 cases. The rehearsal `//scripts/tests:release_flow_tests` runs the path with the files of the repository and the bundle of the build. |
+| REL-037 | The artifacts of the release MUST be deterministic: the member order, the member metadata, and the compression header MUST be fixed, so that two builds of the same sources produce the same bytes. | IMPLEMENTED | `//tools/packaging:build_package`; the archive cases of `//tools/packaging/tests:packaging_tests` compare two archives byte for byte. |
+| REL-038 | The release MUST install the wheel in a clean virtual environment and the npm package in a clean directory, and MUST run a consumer against both before it publishes. | IMPLEMENTED | `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`; the consumer checks the version, the location, the license, and the emitter. |
+| REL-039 | The release MUST publish the wheel and the source distribution to PyPI and the npm package to npm, and the publishing jobs MUST use the protected environment `release` and an identity token or a token of the environment. | IMPLEMENTED | The `publish-pypi` and `publish-npm` jobs of the release lane. |
+| REL-040 | The GitHub Release MUST carry the artifacts, the checksums, the bill of materials, the license, and the changelog. | IMPLEMENTED | The `release` job of the release lane attaches every asset. |
 
 ## Open questions
 

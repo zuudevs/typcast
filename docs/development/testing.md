@@ -15,8 +15,8 @@ compiler integration, and package installation.
 
 | Area | Current state |
 |---|---|
-| Test targets | Forty-one hand-written test targets: `//tools/codegen/tests:unit_tests`, `//tools/schemagen/tests:unit_tests`, `//tools/publish/tests:publish_tests`, `//scripts/tests:version_tests`, `//scripts/tests:release_tests`, `//scripts/tests:release_flow_tests`, `//scripts/tests:repository_tests`, `//scripts/tests:docs_tests`, `//scripts/tests:link_tests`, `//scripts:docs_checks`, `//specs/schemas:schema_tests`, `//specs/schemas:release_tag_tests`, `//packages/python/tests:model_tests`, `//packages/python/tests:validation_tests`, `//packages/python/tests:builder_tests`, `//packages/python/tests:schema_tests`, `//packages/python/tests:emitter_tests`, `//packages/python/tests:asset_tests`, `//packages/python/tests:compiler_tests`, `//packages/typescript:model_test_run`, `//packages/typescript:validation_test_run`, `//packages/typescript:builder_test_run`, `//packages/typescript:schema_test_run`, `//packages/typescript:emitter_test_run`, `//packages/typescript:asset_test_run`, `//packages/typescript:compiler_test_run`, `//tests/contract:contract_py`, `//tests/contract:contract_ts_test`, `//tests/contract:validation_py`, `//tests/contract:validation_ts_test`, `//tests/contract:builder_py`, `//tests/contract:builder_ts_test`, `//tests/contract:schema_py`, `//tests/contract:schema_ts_test`, `//tests/contract:typst_py`, `//tests/contract:typst_ts_test`, `//tests/contract:assets_py`, `//tests/contract:assets_ts_test`, `//tests/contract:compiler_py`, `//tests/contract:compiler_ts_test`, and `//tests/schema:schema_py`. The TypeScript toolchain adds fourteen generated type-check targets. |
-| Test cases | Sixteen generator cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, one documentation check, one schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, and 4 schema stage cases. |
+| Test targets | Forty-four hand-written test targets: `//tools/codegen/tests:unit_tests`, `//tools/schemagen/tests:unit_tests`, `//tools/publish/tests:publish_tests`, `//tools/packaging/tests:packaging_tests`, `//scripts/tests:version_tests`, `//scripts/tests:release_tests`, `//scripts/tests:release_flow_tests`, `//scripts/tests:repository_tests`, `//scripts/tests:docs_tests`, `//scripts/tests:link_tests`, `//scripts:docs_checks`, `//specs/schemas:schema_tests`, `//specs/schemas:release_tag_tests`, `//packages/python/tests:model_tests`, `//packages/python/tests:validation_tests`, `//packages/python/tests:builder_tests`, `//packages/python/tests:schema_tests`, `//packages/python/tests:emitter_tests`, `//packages/python/tests:asset_tests`, `//packages/python/tests:compiler_tests`, `//packages/typescript:model_test_run`, `//packages/typescript:validation_test_run`, `//packages/typescript:builder_test_run`, `//packages/typescript:schema_test_run`, `//packages/typescript:emitter_test_run`, `//packages/typescript:asset_test_run`, `//packages/typescript:compiler_test_run`, `//tests/contract:contract_py`, `//tests/contract:contract_ts_test`, `//tests/contract:validation_py`, `//tests/contract:validation_ts_test`, `//tests/contract:builder_py`, `//tests/contract:builder_ts_test`, `//tests/contract:schema_py`, `//tests/contract:schema_ts_test`, `//tests/contract:typst_py`, `//tests/contract:typst_ts_test`, `//tests/contract:assets_py`, `//tests/contract:assets_ts_test`, `//tests/contract:compiler_py`, `//tests/contract:compiler_ts_test`, `//tests/packaging:python_install_test`, `//tests/packaging:npm_install_test`, and `//tests/schema:schema_py`. The TypeScript toolchain adds fifteen generated type-check targets. |
+| Test cases | Sixteen generator cases, 12 schema generator cases, 45 publisher cases, 15 packaging cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 54 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, one documentation check, one schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, 4 schema stage cases, one wheel install test, and one npm install test. |
 | Schema tests | `//specs/schemas:schema_tests` validates the built bundle. The validation of a schema document against the meta-schema is missing. The instance validation against the contract is implemented in the two SDKs. |
 | Release tag tests | `//specs/schemas:release_tag_tests` covers the release tag pattern of the contract, so that the contract and the publisher agree on what a release tag is. |
 | Publisher tests | `//tools/publish/tests:publish_tests` covers the publisher, the published identity of the built bundle, the resolution of the versioned raw URLs, and the deterministic archive. |
@@ -43,7 +43,8 @@ compiler integration, and package installation.
 | Compiler contract tests | `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test` read the same compiler manifest and the same fake compiler, so a drift in the command or in the diagnostics of either SDK fails one of the two targets. |
 | Parity tests | The serialization parity of the document IR and the diagnostic parity of the validation engine are covered by the contract runners. The `.typ` parity is covered by the two emitter contract runners, which compare their output with the same golden file. The asset parity is covered by the two asset contract runners, which compare their resolution and their diagnostics with the same manifest. The compiler parity is covered by the two compiler contract runners, which compare the command, the workspace, and the diagnostics with the same manifest. |
 | Compiler integration | The fake compiler of `tests/compiler/fake_typst.py` replaces the Typst CLI, so the adapter is tested without a Typst installation and without a network. The local development machine has `typst 0.15.1`, the tested version. |
-| Install tests | None. |
+| Install tests | `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test` install the wheel and the npm package in clean environments and run a consumer against both. |
+| Packaging tests | `//tools/packaging/tests:packaging_tests` covers the archives, the metadata of the Python package, the manifest of the npm package, the checksums, and the bill of materials. |
 | CI | The pull request and main lanes run the build, the test lane, the clean checkout build, and the documentation gate on Windows and Linux. |
 
 The current `--test_filter` is ignored by the `py_test`; all sixteen cases run. Do
@@ -434,6 +435,23 @@ Post-MVP unless a dependency-free check is available.
 
 ## Install and consumer tests
 
+The install tests install the artifacts of the release in clean environments and
+run a consumer against the installation.
+
+- `//tests/packaging:python_install_test` creates a clean virtual environment,
+  installs the wheel with the client of pip, runs `pip check`, and runs a
+  consumer that checks the version, the location of the installation, the
+  license, and the emitter.
+- `//tests/packaging:npm_install_test` installs the npm archive with the client
+  of npm in a clean directory, checks the compiled files, the type
+  declarations, and the license of the installation, and runs a consumer that
+  imports the package by its name.
+
+Neither test needs a network access: the client installs a local archive, and
+the packages have no dependency.
+
+The rules of the install tests are:
+
 - Build a wheel and install it into a clean virtual environment.
 - Import `typcast` and run a minimal document.
 - Build an npm tarball and install it into a clean project.
@@ -511,6 +529,7 @@ threshold may be added in a later minor version once the suite stabilizes.
 | TEST-035 | The golden Typst files MUST be shared by both SDKs, and every valid document fixture MUST have one. | IMPLEMENTED | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`; the golden files under `tests/fixtures/expected/`, one for every valid document fixture of the manifest under `tests/fixtures/documents/`. |
 | TEST-036 | The asset fixtures MUST be shared by both SDKs, and the asset contract runners MUST compare the resolved files and the diagnostics of every asset fixture. | IMPLEMENTED | `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`; the fixtures under `tests/fixtures/assets/` and the manifest that names the cases and the diagnostics of every case that must fail. |
 | TEST-037 | The compiler fixtures MUST be shared by both SDKs, and the compiler contract runners MUST compare the command, the workspace, and the diagnostics of every compiler fixture. | IMPLEMENTED | `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`; the fixtures under `tests/fixtures/compiler/` and the manifest that names the cases, the command, the workspace, and the diagnostics of every case that must fail, and the fake compiler under `tests/compiler/`. |
+| TEST-038 | The artifacts of the release MUST be installed in clean environments, and a consumer MUST run against the installation of the wheel and against the installation of the npm package. | IMPLEMENTED | `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`; the consumer of each test checks the version, the location, the license, and the emitter. |
 
 ## Open questions
 
