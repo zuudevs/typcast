@@ -19,6 +19,8 @@ from check_repository import (
     check_generated_artifacts,
     check_gitignore,
     check_npm_package_name,
+    check_package_licenses,
+    check_package_metadata,
     check_python_import_path,
     check_python_packages,
     check_scope_document,
@@ -75,21 +77,42 @@ WORKSPACE_MANIFEST = {
 SDK_MANIFEST = {
     "name": "typcast",
     "version": "0.1.0",
-    "private": True,
+    "license": "Apache-2.0",
     "type": "module",
+    "sideEffects": False,
+    "engines": {"node": ">=22"},
+    "main": "./lib/src/index.js",
+    "module": "./lib/src/index.js",
+    "types": "./lib/src/index.d.ts",
+    "exports": {".": {"types": "./lib/src/index.d.ts", "import": "./lib/src/index.js"}},
+    "files": ["lib", "README.md", "LICENSE"],
+    "repository": {"type": "git", "url": "git+https://github.com/zuudevs/typcast.git"},
+    "homepage": "https://github.com/zuudevs/typcast#readme",
+    "bugs": {"url": "https://github.com/zuudevs/typcast/issues"},
 }
 
 PYPROJECT = """[build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "typcast"
 version = "0.1.0"
 description = "The Python SDK of Typcast."
+readme = "README.md"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "The maintainers", email = "maintainers@example.com" }]
+maintainers = [{ name = "The maintainers", email = "maintainers@example.com" }]
+classifiers = ["Typing :: Typed"]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/zuudevs/typcast"
 """
+
+LICENSE_TEXT = "                                 Apache License\n"
 
 CHANGELOG = "# Changelog\n\n## [Unreleased]\n"
 
@@ -150,6 +173,7 @@ def make_repository(root: Path) -> Path:
     write(root / ".bazelversion", "9.3.3\n")
     write_json(root / "package.json", WORKSPACE_MANIFEST)
     write(root / "CHANGELOG.md", CHANGELOG)
+    write(root / "LICENSE", LICENSE_TEXT)
     write(root / ".gitignore", "/bazel-*\n\n.env\n.env.*\n")
     write(root / "README.md", "# Typcast\n\n[scope](docs/product/vision-and-scope.md)\n")
     write(
@@ -177,6 +201,7 @@ def make_repository(root: Path) -> Path:
     )
 
     write(root / "packages" / "python" / "pyproject.toml", PYPROJECT)
+    write(root / "packages" / "python" / "LICENSE", LICENSE_TEXT)
     write(root / "packages" / "python" / "src" / "typcast" / "__init__.py", "")
     write(
         root / "packages" / "python" / "src" / "typcast" / "version.py",
@@ -193,6 +218,7 @@ def make_repository(root: Path) -> Path:
         'export const VERSION = "0.1.0";\n',
     )
     write_build(root / "packages" / "typescript" / "BUILD.bazel")
+    write(root / "packages" / "typescript" / "LICENSE", LICENSE_TEXT)
 
     write(root / "scripts" / "__init__.py", "")
     write(root / "scripts" / "validate_docs.py", '"""The gate."""\n')
@@ -278,6 +304,8 @@ class RepositoryCheckTests(unittest.TestCase):
         check_bazel_version(self.root, report)
         check_gitignore(self.root, report)
         check_npm_package_name(self.root, report)
+        check_package_metadata(self.root, report)
+        check_package_licenses(self.root, report)
         check_dependabot(self.root, report)
         check_security_policy(self.root, report)
         check_scope_document(self.root, report)
@@ -760,6 +788,79 @@ class RepositoryCheckTests(unittest.TestCase):
         self.assertTrue(
             any("the package name must be" in error for error in report.errors)
         )
+
+    def test_a_private_npm_package_is_reported(self) -> None:
+        document = dict(SDK_MANIFEST)
+        document["private"] = True
+        write_json(self.root / "packages" / "typescript" / "package.json", document)
+
+        report = self.run_check(check_package_metadata)
+
+        self.assertTrue(
+            any("must not be private" in error for error in report.errors)
+        )
+
+    def test_an_npm_package_without_a_license_is_reported(self) -> None:
+        document = dict(SDK_MANIFEST)
+        document["license"] = "MIT"
+        write_json(self.root / "packages" / "typescript" / "package.json", document)
+
+        report = self.run_check(check_package_metadata)
+
+        self.assertTrue(
+            any("the license must be 'Apache-2.0'" in error for error in report.errors)
+        )
+
+    def test_an_npm_package_without_the_exports_map_is_reported(self) -> None:
+        document = dict(SDK_MANIFEST)
+        del document["exports"]
+        write_json(self.root / "packages" / "typescript" / "package.json", document)
+
+        report = self.run_check(check_package_metadata)
+
+        self.assertTrue(
+            any("must declare 'exports'" in error for error in report.errors)
+        )
+
+    def test_a_python_package_without_a_readme_is_reported(self) -> None:
+        write(
+            self.root / "packages" / "python" / "pyproject.toml",
+            PYPROJECT.replace('readme = "README.md"\n', ""),
+        )
+
+        report = self.run_check(check_package_metadata)
+
+        self.assertTrue(
+            any("must declare 'readme'" in error for error in report.errors)
+        )
+
+    def test_a_python_package_without_a_license_file_is_reported(self) -> None:
+        write(
+            self.root / "packages" / "python" / "pyproject.toml",
+            PYPROJECT.replace('license-files = ["LICENSE"]\n', ""),
+        )
+
+        report = self.run_check(check_package_metadata)
+
+        self.assertTrue(
+            any("must declare 'license-files'" in error for error in report.errors)
+        )
+
+    def test_a_package_license_that_differs_is_reported(self) -> None:
+        write(self.root / "packages" / "python" / "LICENSE", "another license\n")
+
+        report = self.run_check(check_package_licenses)
+
+        self.assertTrue(
+            any("the license differs" in error for error in report.errors)
+        )
+
+    def test_the_licenses_of_the_packages_are_accepted(self) -> None:
+        report = Report()
+        checked = check_package_licenses(self.root, report)
+
+        self.assertEqual(report.errors, [])
+        self.assertEqual(checked, 2)
 
     def test_a_security_policy_without_a_private_channel_is_reported(self) -> None:
         write(

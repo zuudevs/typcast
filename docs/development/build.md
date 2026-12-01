@@ -70,8 +70,8 @@ root.
 
 | Check | Result |
 |---|---|
-| `bazel build //...` | Pass, 158 targets. |
-| `bazel test //...` | Pass, 55 of 55 test targets of the 69 test rules, because the fourteen transitive type-check rules are tagged `manual`: 16 unittest cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, 1 documentation check, 1 schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, 4 schema stage cases, and the TypeScript model, validation, builder, schema, emitter, asset, compiler, contract, and type-check targets. |
+| `bazel build //...` | Pass, 171 targets. |
+| `bazel test //...` | Pass, 59 of 59 test targets of the 74 test rules, because the fifteen transitive type-check rules are tagged `manual`: 16 unittest cases, 12 schema generator cases, 45 publisher cases, 15 packaging cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 54 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, 1 documentation check, 1 schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, 4 schema stage cases, 1 wheel install test, 1 npm install test, and the TypeScript model, validation, builder, schema, emitter, asset, compiler, contract, and type-check targets. |
 | `bazel build //specs/schemas:schema_bundle` | Pass, 6 schema files. |
 | `bazel build //specs/schemas:schema_manifest` | Pass, 6 paths. |
 | `bazel build //specs/schemas:archive` | Pass, 6 members, deterministic gzip tarball. |
@@ -81,8 +81,8 @@ root.
 | `bazel test //scripts/tests:version_tests` | Pass, 15 cases. |
 | `bazel test //scripts/tests:release_tests` | Pass, 20 cases. |
 | `bazel test //scripts/tests:release_flow_tests` | Pass, 6 cases. |
-| `bazel run //scripts:repository_checks` | Pass, 2 spec files, 92 SDK files, 13 gate files, 97 Python modules, 25 test modules, 2 toolchain files, 3 TypeScript files, 2 SDK versions, 29 decision records, 154 Bazel package files, 0 errors. |
-| `bazel test //scripts/tests:repository_tests` | Pass, 47 cases. |
+| `bazel run //scripts:repository_checks` | Pass, 2 spec files, 92 SDK files, 13 gate files, 108 Python modules, 27 test modules, 2 toolchain files, 3 TypeScript files, 2 SDK versions, 1 Python import path, 30 decision records, 167 Bazel package files, 1 npm manifest, 2 package manifests, 2 package licenses, 0 errors. |
+| `bazel test //scripts/tests:repository_tests` | Pass, 54 cases. |
 | `bazel test //scripts/tests:docs_tests` | Pass, 32 cases. |
 | `bazel test //scripts/tests:link_tests` | Pass, 4 cases. |
 | `bazel test //tools/publish/tests:publish_tests` | Pass, 45 publisher cases. |
@@ -116,8 +116,12 @@ root.
 | `bazel test //packages/typescript:compiler_test_run` | Pass. |
 | `bazel test //tests/contract:compiler_py` | Pass, 2 cases and 13 cases of the manifest. |
 | `bazel test //tests/contract:compiler_ts_test` | Pass, 13 cases of the manifest. |
+| `bazel build //packages/python:wheel //packages/python:sdist //packages/typescript:npm_package` | Pass, 3 artifacts. |
+| `bazel test //tools/packaging/tests:packaging_tests` | Pass, 15 cases. |
+| `bazel test //tests/packaging:python_install_test` | Pass, the wheel installs in a clean virtual environment. |
+| `bazel test //tests/packaging:npm_install_test` | Pass, the npm package installs in a clean directory. |
 | `bazel run //scripts:check_links` | Pass, 4 external links checked, 0 unreachable. |
-| `bazel query "kind(rule, //...)"` | 186 rules; 69 test rules, 14 of them tagged `manual`. |
+| `bazel query "kind(rule, //...)"` | 201 rules; 74 test rules, 15 of them tagged `manual`. |
 | `--test_filter` on the unittest target | Ignored; all 16 cases run. |
 
 The schema bundle contains:
@@ -470,15 +474,54 @@ asset and the tagged commit carry the same bytes. The archive keeps the
 identity of every file as it is, which means that the published identity of the
 release tag stays in the asset.
 
+## The packaging targets
+
+The build produces the three artifacts of the release. The rules are in
+`bazel/packaging.bzl`, and the builder is `//tools/packaging:build_package`, a
+tool that uses the standard library of Python only.
+
+```shell
+bazel build //packages/python:wheel //packages/python:sdist //packages/typescript:npm_package
+```
+
+| Target | Artifact |
+|---|---|
+| `//packages/python:wheel` | `typcast-<VERSION>-py3-none-any.whl`. |
+| `//packages/python:sdist` | `typcast-<VERSION>.tar.gz`. |
+| `//packages/typescript:npm_package` | `typcast-<VERSION>.tgz`. |
+
+The build writes a directory that holds the artifact, because the name of an
+artifact carries the version of the package, and the version is known when the
+artifact is written and not when the build graph is loaded.
+
+The artifacts are deterministic. The member order is the sorted order of the
+names, the member metadata is fixed, the gzip header of a tarball carries no
+modification time, and the modification time and the system of every member of
+a zip file are fixed. Two builds of the same sources produce the same bytes,
+so the checksum of an artifact is the same on every platform.
+
+The manifest of every package is the single source of truth of its metadata.
+The builder reads the manifest of the package and writes it into the artifact,
+so the wheel, the source distribution, and the npm package never disagree
+about the name, the version, or the license of the package.
+
+The install tests prove that a consumer can use the artifacts:
+
+```shell
+bazel test //tests/packaging:python_install_test //tests/packaging:npm_install_test
+```
+
+The test of the wheel creates a clean virtual environment and installs the
+wheel with the client of pip. The test of the npm package installs the
+archive with the client of npm in a clean directory. Both tests run a
+consumer against the installation, and neither test needs a network access.
+
 ## Future targets
 
 The MVP must add these targets. The names are final:
 
 | Target | Purpose |
 |---|---|
-| `//packages/python:wheel` | Python wheel. |
-| `//packages/python:sdist` | Python source distribution. |
-| `//packages/typescript:npm_package` | npm tarball. |
 | `//tests/contract:parity_tests` | Cross-language parity tests of the `.typ` output. The parity of the document IR is already implemented by `//tests/contract:contract_py` and `//tests/contract:contract_ts_test`. |
 | `//tests/integration:compiler_tests` | Compiler integration tests. |
 
@@ -506,7 +549,7 @@ The artifact requirements for the packaging targets are defined in
 | BUILD-011 | The build MUST NOT rely on `--test_filter` for this `py_test`. | IMPLEMENTED | `//scripts:repository_checks` rejects a test module that is not a complete program with an `if __name__ == "__main__":` guard, so every case of every test target runs. |
 | BUILD-012 | Linux CI MUST prove that Bazel starts with the current `.bazelrc`; if the Windows symlink startup flag is rejected, it moves to a Windows-only rc file. | IMPLEMENTED | The first Linux CI run passed with the current `.bazelrc` on 2026-11-24. |
 | BUILD-013 | TypeScript compiler version MUST come from the root manifest. | IMPLEMENTED | `//scripts:repository_checks` reads the root manifest, the SDK manifest, and the module file of Bazel. |
-| BUILD-014 | The packaging targets MUST be `//packages/python:wheel`, `//packages/python:sdist`, `//packages/typescript:npm_package`, and `//specs/schemas:archive`. | CONFIRMED | Release review. |
+| BUILD-014 | The packaging targets MUST be `//packages/python:wheel`, `//packages/python:sdist`, `//packages/typescript:npm_package`, and `//specs/schemas:archive`. | IMPLEMENTED | The four targets exist; `bazel build //...` builds every one of them, and the rules are in `bazel/packaging.bzl` and `bazel/publish.bzl`. |
 | BUILD-015 | Schema validation MUST run in `//specs/schemas:schema_tests` against the built bundle. | IMPLEMENTED | `//specs/schemas:schema_tests` validates the bundle that `//specs/schemas:schema_bundle` produces. |
 | BUILD-016 | Hand-written filegroups with no consumer MUST be removed; `schema_bundle` MUST be kept as the published schema entry point. | IMPLEMENTED | `bazel query "rdeps(//..., //specs/schemas:schema_bundle)"`; unused aggregates removed. |
 | BUILD-017 | Documentation checks MUST NOT require SDK installation. | IMPLEMENTED | `//scripts:docs_checks` runs with the hermetic Python toolchain and no SDK dependency. |
@@ -515,6 +558,7 @@ The artifact requirements for the packaging targets are defined in
 | BUILD-020 | Build logs MUST NOT contain secrets or document content. | CONFIRMED | Security review. |
 | BUILD-021 | The `//specs/schemas:archive` target MUST produce a deterministic gzip tarball: a fixed member order, fixed member metadata, no timestamp in the gzip header, and no dependency on the modification time of the files. | IMPLEMENTED | `//specs/schemas:archive`; `//tools/publish/tests:publish_tests` compares two archives byte for byte. |
 | BUILD-022 | The version that each SDK exports MUST match the manifest of its package. | IMPLEMENTED | `//scripts:repository_checks` reads the version of every manifest and the version that every SDK exports, and rejects a difference. |
+| BUILD-023 | The build of the artifacts MUST use the builder `//tools/packaging:build_package` with the standard library of Python only, MUST need no third-party build backend, no package manager, and no network access, and MUST produce the same bytes for the same sources. | IMPLEMENTED | `//tools/packaging:build_package`; the archive cases of `//tools/packaging/tests:packaging_tests` compare two archives byte for byte, and the build needs no input outside the repository. |
 
 ## Open questions
 

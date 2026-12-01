@@ -1,0 +1,65 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@rules_python//python:defs.bzl", "py_test")
+
+package(
+    default_visibility = ["//visibility:public"],
+)
+
+# The install test of the wheel of the Python SDK. The test installs the
+# wheel into a clean virtual environment and runs a consumer against it, so
+# it needs no network access and no package of the repository.
+py_test(
+    name = "python_install_test",
+    size = "medium",
+    srcs = [
+        "test_python_install.py",
+    ],
+    data = [
+        "//packages/python:wheel",
+    ],
+    main = "test_python_install.py",
+)
+
+# The install test of the npm package of the TypeScript SDK. The test
+# installs the package with the npm client and runs a consumer against it.
+# The runner uses the `.mts` extension, so TypeScript classifies it as an
+# ECMAScript module without a `package.json` next to it, and Node runs the
+# emitted `.mjs` as an ECMAScript module in every sandbox.
+ts_project(
+    name = "npm_install",
+    srcs = [
+        "npm_install.test.mts",
+        "node_shims.d.ts",
+    ],
+    tsconfig = {
+        "compilerOptions": {
+            "target": "ES2022",
+            "module": "NodeNext",
+            "moduleResolution": "NodeNext",
+            "strict": True,
+            "noImplicitOverride": True,
+            "noUncheckedIndexedAccess": True,
+            "exactOptionalPropertyTypes": True,
+            "forceConsistentCasingInFileNames": True,
+            "verbatimModuleSyntax": True,
+            "skipLibCheck": True,
+            "declaration": False,
+            "types": [],
+        },
+    },
+    transpiler = "tsc",
+)
+
+# The runner needs the package of the SDK in its runfiles. The client of npm
+# and the runtime of Node come from the toolchain of the test, so the target
+# needs more time than a unit test of the SDK.
+js_test(
+    name = "npm_install_test",
+    entry_point = ":npm_install",
+    data = [
+        "//packages/typescript:npm_package",
+    ],
+    include_npm = True,
+    timeout = "moderate",
+)

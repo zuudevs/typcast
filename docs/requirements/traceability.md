@@ -2,7 +2,7 @@
 
 Status: CONFIRMED
 Scope: Normative
-Last updated: 2026-11-28
+Last updated: 2026-12-01
 
 ## Purpose
 
@@ -21,18 +21,18 @@ change impact analysis.
 | Document IR | `specifications/document-ir.md` | `IR-001` to `IR-024` | Schema and contract tests. |
 | Nodes | `specifications/nodes.md` | `NODE-001` to `NODE-025` | Golden and emitter tests. |
 | Schema | `specifications/schema.md` | `SCH-001` to `SCH-024` | Schema lint and bundle tests. |
-| SDK API | `specifications/sdk-api.md` | `API-001` to `API-032` | API and parity tests. |
+| SDK API | `specifications/sdk-api.md` | `API-001` to `API-033` | API and parity tests. |
 | Emitter | `specifications/emitter.md` | `EMIT-001` to `EMIT-024` | Byte-level golden tests. |
 | Compiler | `specifications/compiler.md` | `COMP-001` to `COMP-022` | Compiler integration tests. |
 | Diagnostics | `specifications/diagnostics.md` | `DIAG-001` to `DIAG-022` | Negative and parity tests. |
 | Assets | `specifications/assets.md` | `ASSET-001` to `ASSET-020` | Path and workspace tests. |
 | Compatibility | `specifications/compatibility.md` | `COMPAT-001` to `COMPAT-019` | CI matrix. |
-| Build | `development/build.md` | `BUILD-001` to `BUILD-022` | Bazel commands. |
-| Testing | `development/testing.md` | `TEST-001` to `TEST-037` | Test inventory. |
+| Build | `development/build.md` | `BUILD-001` to `BUILD-023` | Bazel commands. |
+| Testing | `development/testing.md` | `TEST-001` to `TEST-038` | Test inventory. |
 | Benchmarking | `development/benchmarking.md` | `PERF-001` to `PERF-015` | Benchmark job. |
-| CI/CD | `development/ci-cd.md` | `CI-001` to `CI-029` | Workflow review. |
-| Release | `development/release.md` | `REL-001` to `REL-036` | Release checklist. |
-| Security | `development/security.md` | `SEC-001` to `SEC-025` | Security review. |
+| CI/CD | `development/ci-cd.md` | `CI-001` to `CI-036` | Workflow review. |
+| Release | `development/release.md` | `REL-001` to `REL-046` | Release checklist. |
+| Security | `development/security.md` | `SEC-001` to `SEC-028` | Security review. |
 | Documentation | `development/documentation.md` | `DOC-001` to `DOC-027` | Docs gate. |
 | Governance | `governance/contributing.md` | `GOV-001` to `GOV-021` | Repository settings. |
 | Traceability | This document | `TRACE-001` to `TRACE-005` | Review. |
@@ -49,10 +49,10 @@ change impact analysis.
 | Warning handling | `DIAG-011`, `API-007`, `API-012` | Warning-policy and parity tests. |
 | Safe asset resolution | `ASSET-003`, `ASSET-005`, `ASSET-006`, `SEC-015`, `TEST-020`, `API-031`, `DIAG-021` | Path, symlink, and negative tests. |
 | Stable diagnostics | `DIAG-002`, `DIAG-003`, `DIAG-004`, `API-016` | Diagnostics parity tests. |
-| Public distribution | `PRD-015`, `REL-005`, `REL-006`, `REL-008`, `CI-016` | Install tests and release check. |
+| Public distribution | `PRD-015`, `REL-005`, `REL-006`, `REL-008`, `REL-037`, `REL-038`, `REL-039`, `API-033`, `TEST-038`, `CI-016` | Install tests and release check. |
 | Schema distribution | `SCH-021`, `REL-029`, `REL-030`, `REL-031`, `COMPAT-019`, `CI-026` | Release check and URL verification. |
-| Release artifacts | `REL-005`, `REL-006`, `REL-007`, `REL-008`, `REL-035`, `BUILD-014`, `BUILD-021` | Artifact build and checksum check. |
-| Apache-2.0 licensing | `PRD-016`, `SEC-001`, `SEC-002`, `REL-010`, `REL-022` | Package and license checks. |
+| Release artifacts | `REL-005`, `REL-006`, `REL-007`, `REL-008`, `REL-035`, `REL-037`, `REL-040`, `BUILD-014`, `BUILD-021`, `BUILD-023` | Artifact build and checksum check. |
+| Apache-2.0 licensing | `PRD-016`, `SEC-001`, `SEC-002`, `REL-010`, `REL-022`, `REL-023` | Package and license checks. |
 | Stable `1.0.0` gate | `PRD-017`, `REL-003`, `REL-013`, `CI-006` | Release checklist. |
 | Documentation quality | `DOC-001`, `DOC-002`, `DOC-012`, `DOC-024`, `CI-014` | Docs gate and link check. |
 | Vulnerability response | `SEC-003`, `SEC-024`, `SEC-025` | Policy review and release check. |
@@ -100,6 +100,13 @@ recorded below and in the linked ADRs.
 | `API-032` | Each SDK compiles a document with the Typst CLI in an isolated workspace, takes the compiler path, the asset root, the timeout, and the flag that allows an unsupported version per call, and raises `CompileError` for a failure of the compiler. | ADR-0030 |
 | `DIAG-022` | The compiler adapter reports its failures with the family `TYPCAST-COMPILER-*` and the phase `compiler`, keeps the raw output and the location of the compiler, and both SDKs report the same diagnostic. | ADR-0030 |
 | `TEST-037` | The compiler fixtures are shared by both SDKs, and the compiler contract runners compare the command, the workspace, and the diagnostics of every fixture. | ADR-0030 |
+| `API-033` | The manifest of every package is the single source of truth of its metadata, and the repository gate rejects a manifest that misses the metadata that the release specification names. | ADR-0031 |
+| `BUILD-023` | The build of the artifacts uses the builder of the repository with the standard library of Python only, and it needs no third-party build backend, no package manager, and no network access. | ADR-0031 |
+| `REL-037` | The artifacts of the release are deterministic, so that the bytes and the checksum of an artifact do not depend on the platform or on the modification time of the sources. | ADR-0031 |
+| `REL-038` | The release installs the artifacts in clean environments and runs a consumer against both before it publishes. | ADR-0031 |
+| `REL-039` | The publishing jobs use the protected environment `release` and an identity token or a token of the environment, and the lane never publishes from a pull request. | ADR-0031 |
+| `REL-040` | The GitHub Release carries the artifacts, the checksums, the bill of materials, the license, and the changelog. | ADR-0031 |
+| `TEST-038` | The install tests install the wheel in a clean virtual environment and the npm package in a clean directory, and they run a consumer against both. | ADR-0031 |
 | `DIAG-011` | Warnings follow the closed policy: three warning conditions, never raising, never gating a release. | ADR-0014 |
 | `ASSET-017` | Asset limits are 1024-character paths, 50 MiB per image, 10 MiB per module, 500 MiB per compilation. | ADR-0017 |
 | `COMPAT-008` | The supported Typst range is `>=0.15.0 <0.16.0`, tested with 0.15.1. | ADR-0018 |
@@ -164,7 +171,7 @@ a target for the MVP and is not yet verified in the repository.
 | `SCH-024` | Both SDKs carry the schema contract as a generated source file, validate an instance against it, report every rule that the instance breaks, and report a keyword of the contract that the validator does not implement. | `//packages/python/tests:schema_tests` and `//packages/typescript:schema_test_run`; the keyword and diagnostic cases of both SDKs, and the stage `//tests/schema:schema_py`, which walks the whole embedded contract. The embedded sources are produced by `//tools/schemagen` from the bundle of `//specs/schemas:schema_bundle`. |
 | `DOC-015` | The root `README.md` uses standard code fences and LF line endings. | Documentation validation script run on 2026-11-24. |
 | `DOC-016` | `.gitattributes` pins LF for text files and `.editorconfig` pins UTF-8, LF, final newline, and indentation. | Files present at the repository root. |
-| `DOC-021` | `scripts/validate_docs.py` validates the documents, the requirement index, the ADR index, and the schema references with the standard library only. | `//scripts:docs_checks`; 63 files, 493 requirements, and 3 workflows checked with 0 errors. |
+| `DOC-021` | `scripts/validate_docs.py` validates the documents, the requirement index, the ADR index, and the schema references with the standard library only. | `//scripts:docs_checks`; 64 files, 500 requirements, and 3 workflows checked with 0 errors. |
 | `DOC-012` | The documentation gate runs on pull requests. | The `Documentation gate` job of `.github/workflows/pr.yml`. |
 | `DOC-013` | The documentation gate runs on `main`. | The `Documentation gate` job of `.github/workflows/main.yml`. |
 | `DOC-022` | The repository gate validates the workflow files: pinned actions, declared permissions, no write access or secret in a pull request workflow, and no `pull_request_target`. | `//scripts:docs_checks`; 3 workflows checked. |
@@ -193,7 +200,7 @@ a target for the MVP and is not yet verified in the repository.
 | `BUILD-007` | The branch protection of `main` requires the `Test` checks of the pull request lane, and every job of that lane runs `bazel test //...`. | The branch protection settings of the repository; the checks passed on 2026-11-24. |
 | `DOC-014` | No module of `scripts/` imports the SDK package, so the documentation tooling adds no SDK runtime dependency. | `//scripts:repository_checks`; `//scripts/tests:repository_tests`. |
 | `DOC-017` | Every ADR holds the title, the fields, and the sections of the template of `docs/decisions/README.md`, in the documented order. | `//scripts:repository_checks`; `//scripts/tests:repository_tests`. |
-| `DOC-026` | The rules of the repository structure checks are covered by unit tests, and the checks run in the pull request lane, in the main lane, and in the release lane. | `//scripts/tests:repository_tests`; 47 cases; the `Repository checks` job of `pr.yml` and `main.yml`; the `verify` job of `release.yml`. |
+| `DOC-026` | The rules of the repository structure checks are covered by unit tests, and the checks run in the pull request lane, in the main lane, and in the release lane. | `//scripts/tests:repository_tests`; 54 cases; the `Repository checks` job of `pr.yml` and `main.yml`; the `verify` job of `release.yml`. |
 | `DOC-027` | The repository publishes the scope document, and the root README links it. | `//scripts:repository_checks`; `//scripts/tests:repository_tests`. |
 | `DOC-001` | Every document is UTF-8 without a byte order mark. | `//scripts:docs_checks`; the encoding rule. |
 | `DOC-002` | Every document uses LF line endings and ends with a final newline. | `//scripts:docs_checks`; the encoding rule. |
@@ -222,6 +229,12 @@ a target for the MVP and is not yet verified in the repository.
 | `REL-033` | `//scripts:check_version` compares the version of every manifest, the contract version of every schema source, and the changelog with the tag, and reports every mismatch. | `//scripts:check_version`; `//scripts/tests:version_tests`; 15 cases. |
 | `REL-034` | `publish_schemas verify` fetches every published schema from its versioned raw URL and compares the served bytes with the file of the tagged commit. | `//tools/publish:publish_tests`; the `PublishedUrlTests` cases. |
 | `REL-036` | `//scripts:prepare_release` sets the release version in every manifest and in every schema source, publishes the built bundle under `specs/schemas/`, verifies the version consistency, the published bundle, and the archive, and removes the generated published files from the development branch. The rehearsal runs the path with the files of the repository and the bundle of the build. | `//scripts:prepare_release`; `//scripts/tests:release_tests`; 20 cases; `//scripts/tests:release_flow_tests`; 6 cases. |
+| `REL-041` | The `preflight` job of the release lane proves that the ref that triggered the lane is a tag and that the input of a manual dispatch names the same tag, before any other job runs. | `.github/workflows/release.yml`; the preflight cases of `//scripts/tests:docs_tests`. |
+| `REL-042` | The identity of the release, the source of every checkout, and the concurrency lock come from the ref that triggered the lane, and the manual input names none of them. | `.github/workflows/release.yml`; the identity, the checkout, and the concurrency cases of `//scripts/tests:docs_tests`. |
+| `REL-043` | The scripts of the release lane hold no context expression, and the context of the run reaches a script through the environment of its step. | `.github/workflows/release.yml`; the script case of `//scripts/tests:docs_tests`. |
+| `REL-044` | Every job of the release lane waits for the preflight, and every publishing job waits for every gate of the lane. | The `needs` of the jobs of `.github/workflows/release.yml`; the graph cases of `//scripts/tests:docs_tests`. |
+| `REL-045` | The `docs` job of the release lane runs the documentation gate on the tagged commit, and the `package` job waits for it. | `.github/workflows/release.yml`; the documentation gate case of `//scripts/tests:docs_tests`. |
+| `REL-046` | The repository gate rejects a release workflow that breaks the rules of the release lane, and it keeps the rules that apply to the pull request workflows. | `scripts/validate_docs.py`; `//scripts/tests:docs_tests`; the release workflow cases and the pull request workflow cases of the gate. |
 | `CI-001` | The repository has the pull request validation, the main integration, and the release workflows. | `.github/workflows/pr.yml`, `.github/workflows/main.yml`, and `.github/workflows/release.yml`. |
 | `CI-002` | The pull request workflows have read-only permissions. | `permissions: contents: read` in `pr.yml` and `main.yml`; the repository gate rejects write access in a pull request workflow. |
 | `CI-003` | No pull request workflow reads a secret. | No workflow reads a secret; the repository gate rejects a secret in a pull request workflow. |
@@ -230,21 +243,36 @@ a target for the MVP and is not yet verified in the repository.
 | `CI-011` | The cache key holds the Bazel version, the lockfile, and the build files. | The cache configuration of the workflows hashes `.bazelversion`, `MODULE.bazel.lock`, and the build files. |
 | `CI-012` | The build and the test lane run on Windows and Linux. | The workflows; the first run passed on `windows-latest` and `ubuntu-latest`. |
 | `CI-014` | The documentation gate runs on pull requests and on `main`. | The `Documentation gate` job of `pr.yml` and `main.yml`. |
-| `CI-017` | The release workflow uses one concurrency group per tag and does not cancel a run. | `.github/workflows/release.yml`. |
+| `CI-017` | The release workflow uses one concurrency group per ref that triggered it and does not cancel a run. | `.github/workflows/release.yml`. |
 | `CI-019` | Every action is pinned to a commit SHA. | The three workflow files; the repository gate rejects a tag or a branch. |
-| `CI-020` | No workflow publishes. | The three workflow files; the pull request workflow has read-only permissions. |
+| `CI-020` | Only the release lane publishes, and it has no trigger for a pull request. | The three workflow files; the pull request workflow has read-only permissions. |
+| `CI-006` | The release lane verifies the version consistency before it publishes. | The `verify` job of `.github/workflows/release.yml`, and the `needs` of the publishing jobs. |
+| `CI-007` | The release lane builds the artifacts from the tagged commit. | Every job of `.github/workflows/release.yml` checks out the tagged commit, and the `package` job builds the artifacts from it. |
+| `CI-008` | The release lane runs the install tests before it publishes. | The `install` job of `.github/workflows/release.yml`, and the `needs` of the publishing jobs. |
+| `CI-009` | The publication uses the identity token of the workflow or a token of the environment, and never a secret of the repository. | The `publish-pypi` and `publish-npm` jobs of `.github/workflows/release.yml`. |
+| `CI-016` | The release attaches the checksums and the bill of materials. | The `package` job writes `SHA256SUMS` and the bill of materials, and the `release` job attaches them. |
 | `CI-021` | The test lane prints the output of every failing test. | `test --test_output=errors` in `.bazelrc`. |
 | `CI-025` | The workflow files are in their own commits. | The commits `ci: add the pull request validation workflow`, `ci: add the main integration workflow`, and `ci: add the release verification workflow`. |
-| `CI-027` | The pull request and main lanes run the build, the test lane, the clean checkout build, the documentation gate, the repository structure checks, and the external link check, and the release lane verifies the version, the tagged build, the published bundle, the archive of the published bundle, and the raw URLs. | The three workflow files; the first pull request run passed on 2026-11-24. |
+| `CI-027` | The pull request and main lanes run the build, the test lane, the clean checkout build, the documentation gate, the repository structure checks, and the external link check, and the release lane proves the identity of the release, verifies the version, the tagged build, the published bundle, the archive of the published bundle, the documentation, and the raw URLs. | The three workflow files; the first pull request run passed on 2026-11-24. |
 | `CI-015` | The pull request lane reviews the dependencies of the pull request, and the secret scanning and the push protection are enabled in the settings of the repository. | The `Dependency review` job of `pr.yml`; `security_and_analysis` of the repository API. |
 | `CI-029` | The pull request lane reviews the dependencies of the pull request with an action that is pinned to a commit SHA. | The `Dependency review` job of `pr.yml`; `actions/dependency-review-action` is pinned to a commit SHA. |
 | `CI-026` | The release lane verifies the published schema bundle, the archive of the published bundle, and the versioned raw URLs. | `//scripts/tests:release_flow_tests`; the rehearsal of the release path. |
 | `CI-028` | The repository gate rejects an unpinned action, a workflow without permissions, write access or a secret in a pull request workflow, and `pull_request_target`. | `scripts/validate_docs.py`; `//scripts:docs_checks`; 3 workflows checked. |
+| `CI-030` | The `preflight` job of the release lane compares the type of the ref with `tag` before any other job runs, and the repository gate rejects a release workflow whose preflight does not. | `.github/workflows/release.yml`; the `preflight` case of `//scripts/tests:docs_tests`. |
+| `CI-031` | The `preflight` job compares the input of a manual dispatch with the name of the ref, and the repository gate rejects a release workflow whose preflight does not. | `.github/workflows/release.yml`; the dispatch input cases of `//scripts/tests:docs_tests`. |
+| `CI-032` | `RELEASE_TAG` is the name of the ref, every checkout of the release lane reads the ref, and the manual input names neither of them. | `.github/workflows/release.yml`; the identity and the checkout cases of `//scripts/tests:docs_tests`. |
+| `CI-033` | The scripts of the release lane read the context of the run through the environment of their step, and the repository gate rejects a release workflow with a context expression in a script. | `.github/workflows/release.yml`; the script case of `//scripts/tests:docs_tests`. |
+| `CI-034` | Every job of the release lane waits for the preflight, and every publishing job waits for every gate. | The `needs` of the jobs of `.github/workflows/release.yml`; the graph cases of `//scripts/tests:docs_tests`. |
+| `CI-035` | The repository gate checks the contract of the release workflow and keeps the rules of the pull request workflows. | `scripts/validate_docs.py`; `//scripts/tests:docs_tests`; the release workflow cases and the pull request workflow cases of the gate. |
+| `CI-036` | The `docs` job of the release lane runs `bazel test //scripts:docs_checks`, the `package` job waits for it, and the repository gate rejects a release lane without the gate. | `.github/workflows/release.yml`; the documentation gate case of `//scripts/tests:docs_tests`. |
 | `SEC-002` | The Apache-2.0 license text is present at the repository root. | `LICENSE`, compared byte for byte with the canonical Apache-2.0 text. |
 | `SEC-003` | The vulnerability reporting policy is present at the repository root and names a private channel, and it sends no reporter to a public issue. | `//scripts:repository_checks`; `//scripts/tests:repository_tests`. |
 | `SEC-004` | The settings of the repository report secret scanning and push protection as enabled. | The settings of the repository; `security_and_analysis` of the repository API. |
 | `SEC-005` | The ignore file holds the `.env` and `.env.*` patterns, so an environment file is never committed. | `//scripts:repository_checks`; `//scripts/tests:repository_tests`. |
 | `SEC-007` | The settings of the repository enable the security updates of Dependabot, and `.github/dependabot.yml` covers the module file of Bazel, the root npm manifest, the npm manifest of the TypeScript SDK, and the Python manifest of the Python SDK. | The settings of the repository; `.github/dependabot.yml`; `//scripts:repository_checks`. |
+| `SEC-026` | The `preflight` job of the release lane proves that the ref that triggered the lane is a tag and that the input of a manual dispatch names the same tag, before any other job runs. | `.github/workflows/release.yml`; the preflight cases of `//scripts/tests:docs_tests`. |
+| `SEC-027` | The identity of the release, the source of every checkout, and the concurrency lock come from the ref that triggered the lane, and the scripts of the lane hold no context expression. | `.github/workflows/release.yml`; the identity, the checkout, the concurrency, and the script cases of `//scripts/tests:docs_tests`. |
+| `SEC-028` | Every job of the release lane waits for the preflight, and every publishing job waits for every gate and uses the protected environment `release`. | The `needs` and the `environment` of the jobs of `.github/workflows/release.yml`; the graph cases of `//scripts/tests:docs_tests`. |
 | `GOV-019` | Contributions are accepted under Apache-2.0. | `LICENSE`. |
 | `GOV-006` | The repository has exactly one pull request template at `.github/PULL_REQUEST_TEMPLATE.md`, with the summary, classification, scope, requirement traceability, architecture and API impact, testing and verification, documentation, compatibility and release impact, security, final checklist, and reviewer notes sections. | `.github/PULL_REQUEST_TEMPLATE.md`. |
 | `GOV-021` | The template records the commands that were run and their results, and states that an inapplicable section or checkbox is removed or marked "Not applicable". | `.github/PULL_REQUEST_TEMPLATE.md`. |
@@ -414,6 +442,36 @@ a target for the MVP and is not yet verified in the repository.
 | `TEST-022` | The tests cover the cleanup of a partial output. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the output and failure cases of both SDKs. |
 | `TEST-037` | The compiler fixtures are shared by both SDKs, and the compiler contract runners compare the command, the workspace, and the diagnostics of every fixture. | `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`; the fixtures under `tests/fixtures/compiler/`, the manifest that names the cases, and the fake compiler under `tests/compiler/`. |
 | `ASSET-015` | Both adapters remove the workspace of a compilation, so no asset of a compilation stays behind. | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the workspace cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| `REL-005` | The build produces the wheel and the source distribution of the Python SDK. | `//packages/python:wheel` and `//packages/python:sdist`; the archive cases of `//tools/packaging/tests:packaging_tests`. |
+| `REL-006` | The build produces the npm package of the TypeScript SDK. | `//packages/typescript:npm_package`; the package cases of `//tools/packaging/tests:packaging_tests`. |
+| `REL-008` | The builder writes the checksums of every artifact in the format of the `sha256sum` tool. | `//tools/packaging:build_package checksums`; the checksum case of `//tools/packaging/tests:packaging_tests`. |
+| `REL-009` | The builder writes the bill of materials of the release. | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`. |
+| `REL-010` | Every artifact carries the license of the repository, and the repository gate rejects a copy that differs. | `//scripts:repository_checks`; the license cases of `//scripts/tests:repository_tests`, and the license checks of the install tests. |
+| `REL-013` | The release lane runs the install tests before the publishing jobs, and the publishing jobs need that job. | The `install` job of `.github/workflows/release.yml`, and the `needs` of the publishing jobs. |
+| `REL-014` | The publication to PyPI uses the trusted publishing of the registry with the identity token of the workflow, and the publication to npm uses the token of the environment with the provenance of the registry. | The `publish-pypi` and `publish-npm` jobs of `.github/workflows/release.yml`. |
+| `REL-015` | The publishing jobs of the release lane use the protected environment `release`. | The `environment: release` field of the publishing jobs. |
+| `REL-016` | The release lane has no trigger for a pull request. | The `on` block of `.github/workflows/release.yml`. |
+| `REL-017` | Every job of the release lane checks out the tagged commit. | The `ref` field of the checkout step of every job. |
+| `REL-018` | The publishing jobs need the jobs of the gates, so a failed gate publishes nothing. | The `needs` field of the publishing jobs. |
+| `REL-020` | The npm manifest is not private, and the repository gate rejects a private manifest. | `packages/typescript/package.json`; the private-package case of `//scripts/tests:repository_tests`. |
+| `REL-022` | The manifest of the Python package declares the Apache-2.0 license, and the wheel carries it. | `packages/python/pyproject.toml`; the metadata cases of `//tools/packaging/tests:packaging_tests`, and the license cases of `//scripts/tests:repository_tests`. |
+| `REL-023` | The manifest of the npm package declares the Apache-2.0 license, and the npm package carries it. | `packages/typescript/package.json`; the package cases of `//tools/packaging/tests:packaging_tests`, and the license cases of `//scripts/tests:repository_tests`. |
+| `REL-027` | The four artifact targets exist and the build produces every one of them. | `bazel build //...`; the targets are in `bazel/packaging.bzl` and `bazel/publish.bzl`. |
+| `REL-028` | The builder writes the bill of materials as a CycloneDX 1.6 JSON document, and the release lane attaches it. | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`, and the `release` job of the release lane. |
+| `REL-035` | The release lane attaches the schema archive of the published bundle, and the archive is byte-identical on every platform. | `//specs/schemas:archive`; the archive cases of `//tools/publish/tests:publish_tests` compare two archives byte for byte, and the `release` job attaches the asset. |
+| `REL-037` | The artifacts are deterministic: the member order, the member metadata, and the compression header are fixed. | `//tools/packaging:build_package`; the archive cases of `//tools/packaging/tests:packaging_tests` compare two archives byte for byte. |
+| `REL-038` | The install tests install the artifacts in clean environments and run a consumer against both. | `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`. |
+| `REL-039` | The publishing jobs use the protected environment `release` and an identity token or a token of the environment. | The `publish-pypi` and `publish-npm` jobs of `.github/workflows/release.yml`. |
+| `REL-040` | The GitHub Release carries the artifacts, the checksums, the bill of materials, the license, and the changelog. | The `release` job of `.github/workflows/release.yml`. |
+| `BUILD-014` | The four artifact targets exist: `//packages/python:wheel`, `//packages/python:sdist`, `//packages/typescript:npm_package`, and `//specs/schemas:archive`. | `bazel build //...`; the rules are in `bazel/packaging.bzl` and `bazel/publish.bzl`. |
+| `BUILD-023` | The builder uses the standard library of Python only, needs no third-party build backend, no package manager, and no network access, and produces the same bytes for the same sources. | `//tools/packaging:build_package`; the archive cases of `//tools/packaging/tests:packaging_tests`. |
+| `API-019` | The npm package carries the compiled files and their type declarations, and a consumer imports it as an ECMAScript module. | `//packages/typescript:npm_package`; the install test `//tests/packaging:npm_install_test`. |
+| `API-025` | The npm package is an ECMAScript module with no CommonJS entry. | `packages/typescript/package.json`; the install test `//tests/packaging:npm_install_test`. |
+| `API-033` | The manifests of the two packages are the single source of truth of their metadata, and the repository gate rejects a manifest that misses it. | `//scripts:repository_checks`; the metadata cases of `//scripts/tests:repository_tests`. |
+| `TEST-038` | The install tests install the wheel in a clean virtual environment and the npm package in a clean directory, and they run a consumer against both. | `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`. |
+| `SEC-009` | The release attaches a bill of materials. | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`, and the `release` job of the release lane attaches the file. |
+| `SEC-010` | The release publishes the checksums of every artifact. | `//tools/packaging:build_package checksums`; the checksum case of `//tools/packaging/tests:packaging_tests`, and the `release` job of the release lane attaches the file. |
+| `SEC-025` | The bill of materials is a CycloneDX 1.6 JSON document. | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`. |
 
 ## Traceability rules
 

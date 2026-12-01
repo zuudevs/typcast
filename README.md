@@ -8,7 +8,7 @@ early foundation: it includes a CSV-backed JSON template generator, the
 immutable document model, the semantic validation engine, the validation
 against the JSON Schema contract, the fluent builder, the Typst emitter, the
 asset layer, and the Typst compiler adapter of the Python and TypeScript SDKs,
-and build targets for the two packages.
+and the build targets that package the two SDKs for PyPI and npm.
 
 ## Repository layout
 
@@ -17,6 +17,8 @@ and build targets for the two packages.
 - `tools/schemagen/`: generator that embeds the built schema bundle into a
   source file of an SDK.
 - `tools/publish/`: release-time publisher for the schema bundle.
+- `tools/packaging/`: builder of the wheel, the source distribution, and the npm
+  package.
 - `bazel/`: reusable Starlark build rules.
 - `packages/python/`: Python SDK.
 - `packages/typescript/`: TypeScript SDK, also consumable by JavaScript projects
@@ -126,6 +128,27 @@ the corresponding target instead.
 `MODULE.bazel.lock` is intentionally version-controlled once Bazel generates
 it, so dependency resolution remains reproducible across machines.
 
+## Packaging
+
+The build produces the three artifacts of a release. The builder uses the
+standard library of Python only, so the build needs no third-party build
+backend, no package manager, and no network access, and the artifacts are
+deterministic:
+
+```shell
+bazel build //packages/python:wheel //packages/python:sdist //packages/typescript:npm_package
+```
+
+The install tests install the artifacts in clean environments and run a
+consumer against the installation:
+
+```shell
+bazel test //tests/packaging:python_install_test //tests/packaging:npm_install_test
+```
+
+The release lane publishes the artifacts to PyPI and to npm and creates the
+GitHub Release. See [the release document](docs/development/release.md).
+
 ## Continuous integration
 
 Three GitHub Actions workflows run the repository:
@@ -134,10 +157,11 @@ Three GitHub Actions workflows run the repository:
 |---|---|---|
 | Pull request validation | Pull request on `main` | Build, test, clean checkout build, and the documentation gate on Windows and Linux. |
 | Main integration | Push to `main` | The same jobs, and the cache for the next run. |
-| Release | Tag `v*` | The version check, the tagged build and tests, the published schema bundle, and the versioned raw URLs. |
+| Release | Tag `v*` | The version check, the tagged build and tests, the published schema bundle, the versioned raw URLs, the install tests, the publication to PyPI and to npm, and the GitHub Release. |
 
-Every action is pinned to a commit SHA, every workflow has read-only
-permissions, and no workflow publishes. See [CI/CD](docs/development/ci-cd.md).
+Every action is pinned to a commit SHA. The pull request lane has read-only
+permissions, and no workflow publishes from a pull request. See
+[CI/CD](docs/development/ci-cd.md).
 
 ## Schema distribution
 
@@ -170,9 +194,9 @@ The product, architecture, contract, and engineering documentation is in
 The documents describe the approved MVP baseline. The SDK exposes the immutable
 document model, the JSON serialization, the semantic validation engine, the
 fluent builder with its span helpers and its table helpers, the Typst emitter,
-the asset layer, and the Typst compiler adapter. The packaging is not
-implemented yet. The continuous integration workflows and the release tooling
-are.
+the asset layer, and the Typst compiler adapter. The packaging and the
+publication are implemented as well. No release exists yet, because no tag has
+been pushed.
 
 ## Contributing
 

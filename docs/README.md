@@ -4,9 +4,8 @@ Status: living index
 Last updated: 2026-11-28
 
 This directory contains the product, architecture, contract, and engineering
-documentation for Typcast. The documents describe the approved MVP baseline. They
-do not claim that the emitter, the compiler adapter, or the packaging are
-implemented.
+documentation for Typcast. The documents describe the approved MVP baseline.
+They do not claim that a release exists, because no tag has been published yet.
 
 ## Reading order
 
@@ -59,7 +58,7 @@ Architecture decisions are recorded in `decisions/`. The decision index is
 | 15 | [Testing](development/testing.md) | Test layers, fixtures, parity, gates | PROPOSED |
 | 16 | [Benchmarking](development/benchmarking.md) | Harness, metrics, baselines | PROPOSED |
 | 17 | [CI/CD](development/ci-cd.md) | Workflows, cache, permissions, release lanes | PROPOSED |
-| 18 | [Release](development/release.md) | Packaging, versioning, distribution, gates | PROPOSED |
+| 18 | [Release](development/release.md) | Packaging, versioning, distribution, gates | CONFIRMED / PROPOSED |
 | 19 | [Security](development/security.md) | License, supply chain, threat model | CONFIRMED / PROPOSED |
 | 20 | [Documentation](development/documentation.md) | Standards, docs CI, review rules | CONFIRMED / PROPOSED |
 | 21 | [Contributing and governance](governance/contributing.md) | Contribution, review, commits, decisions | CONFIRMED |
@@ -100,8 +99,8 @@ requirement ID and a status of `CONFIRMED` or `IMPLEMENTED`.
 
 | Area | Current state | Evidence |
 |---|---|---|
-| Bazel build | Implemented | `bazel build //...` succeeds with 158 targets. |
-| Bazel test | Implemented for codegen, the schema embedding, the publisher, the release version check, the release preparation, the release rehearsal, the repository structure checks, the documentation checks, the link check, the schema bundle, the release tag, the document model, the semantic validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, the asset layer, the compiler adapter, and the cross-language contract | `bazel test //...` runs fifty-five of the sixty-nine test rules, because the fourteen transitive type-check rules are tagged `manual`: sixteen unittest cases, 12 schema generator cases, 45 publisher cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 47 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, the documentation check, the schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, 4 schema stage cases, and the TypeScript model, validation, builder, schema, emitter, asset, compiler, contract, and type-check targets. |
+| Bazel build | Implemented | `bazel build //...` succeeds with 171 targets. |
+| Bazel test | Implemented for codegen, the schema embedding, the publisher, the packaging, the release version check, the release preparation, the release rehearsal, the repository structure checks, the documentation checks, the link check, the schema bundle, the release tag, the document model, the semantic validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, the asset layer, the compiler adapter, the installation of the artifacts, and the cross-language contract | `bazel test //...` runs fifty-nine of the seventy-four test rules, because the fifteen transitive type-check rules are tagged `manual`: sixteen unittest cases, 12 schema generator cases, 45 publisher cases, 15 packaging cases, 15 version cases, 20 release preparation cases, 6 release rehearsal cases, 54 repository structure cases, 4 release tag cases, 32 documentation gate cases, 4 link check cases, the documentation check, the schema bundle check, 125 document model cases, 12 contract fixture cases, 28 validation cases, 6 validation contract fixture cases, 71 builder cases, 5 builder contract fixture cases, 11 schema validation cases, 7 schema contract fixture cases, 30 emitter cases, 5 emitter contract fixture cases, 29 asset cases, 4 asset contract fixture cases, 22 compiler cases, 13 compiler contract fixture cases, 4 schema stage cases, one wheel install test, one npm install test, and the TypeScript model, validation, builder, schema, emitter, asset, compiler, contract, and type-check targets. |
 | Documentation checks | Implemented | `//scripts:docs_checks` validates the documents, the Markdown structure, the Mermaid diagrams, the requirement index, the ADR index, the schema references, the workflow files, and the CODEOWNERS file. |
 | Repository structure checks | Implemented | `//scripts:repository_checks` validates the dependency direction, the Python packages, the toolchain, the committed lock file, the TypeScript compiler version, the ADR template, the committed generated schemas, the Bazel package structure, the pinned Bazel version, the security configuration, the npm package name, and the scope document. |
 | External link check | Implemented | `//scripts:check_links` checks the external links with a timeout and reports warnings only. |
@@ -114,7 +113,7 @@ requirement ID and a status of `CONFIRMED` or `IMPLEMENTED`.
 | Release version check | Implemented | `//scripts:check_version` compares the manifests, the contract version of every schema source, and the changelog with the tag. |
 | Release preparation | Implemented | `//scripts:prepare_release` sets the release version, publishes the bundle under `specs/schemas/`, verifies the result, and removes the generated published files from the development branch. |
 | Python SDK | Implemented for the document model, the validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, the asset layer, and the compiler adapter | `packages/python/src/typcast/` holds the immutable model, the diagnostics, the JSON serialization, the semantic validation engine, the schema validator, the builder with its span helpers and its table helpers, the emitter, the asset layer, and the compiler adapter. |
-| TypeScript SDK | Implemented for the document model, the validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, the asset layer, and the compiler adapter | `packages/typescript/src/` holds the immutable model, the diagnostics, the JSON serialization, the semantic validation engine, the schema validator, the builder with its span helpers and its table helpers, the emitter, the asset layer, and the compiler adapter. The package is still private. |
+| TypeScript SDK | Implemented for the document model, the validation engine, the fluent builder, the validation against the schema contract, the Typst emitter, the asset layer, and the compiler adapter | `packages/typescript/src/` holds the immutable model, the diagnostics, the JSON serialization, the semantic validation engine, the schema validator, the builder with its span helpers and its table helpers, the emitter, the asset layer, and the compiler adapter. The package is named `typcast` and is not private. |
 | Document model | Implemented | The immutable model of both SDKs, with the JSON reader and writer. |
 | Semantic validation engine | Implemented | `packages/python/src/typcast/validations/` and `packages/typescript/src/validations/`; the table shape, the module alias uniqueness, and the raw size limit, with the shared fixtures of `tests/fixtures/validation/`. |
 | Validation against the schema contract | Implemented | `packages/python/src/typcast/schema/` and `packages/typescript/src/schema/`; the validator of the subset of JSON Schema 2020-12 that the contract uses, with the shared fixtures of `tests/fixtures/schema/` and the stage `//tests/schema:schema_py`. |
@@ -122,7 +121,7 @@ requirement ID and a status of `CONFIRMED` or `IMPLEMENTED`.
 | Typst emitter | Implemented | `packages/python/src/typcast/emitter/` and `packages/typescript/src/emitter/`; the deterministic Typst source of a document, with the golden files of `tests/fixtures/expected/`. |
 | Asset layer | Implemented | `packages/python/src/typcast/assets/` and `packages/typescript/src/assets/`; the resolution of the images and the modules of a document against an explicit root, and the copy into a workspace, with the shared fixtures of `tests/fixtures/assets/`. |
 | Compiler adapter | Implemented | `packages/python/src/typcast/compiler/` and `packages/typescript/src/compiler/`; the discovery of the Typst CLI, the version check, the compilation in an isolated workspace, and the compile result, with the shared fixtures of `tests/fixtures/compiler/` and the fake compiler of `tests/compiler/`. |
-| Packaging and release | Not implemented | No wheel, npm tarball, or publishing job exists. |
+| Packaging and release | Implemented | `//packages/python:wheel`, `//packages/python:sdist`, and `//packages/typescript:npm_package` build the three artifacts of the release, and the release lane installs them, publishes them to PyPI and to npm, and creates the GitHub Release. No release exists yet, because no tag exists. |
 | Schema distribution | Decided, tooling implemented | Versioned raw URLs at the release tag; see ADR-0022 and ADR-0023. The publisher, the release preparation, and the release lane carry the distribution. No release exists yet. |
 | CI workflows | Implemented for build, test, and verification | `.github/workflows/pr.yml`, `main.yml`, and `release.yml`; the first pull request run passed on Windows and Linux. |
 | Pull request template | Implemented | `.github/PULL_REQUEST_TEMPLATE.md`. |
@@ -149,7 +148,8 @@ change as the requirement it affects.
 Every requirement in the Phase 0 baseline is now decided. There are no `OPEN`
 requirements. The decisions that closed the previously open items are listed in
 the "Resolved decisions" table in `requirements/traceability.md`, and the
-architecture-level decisions are recorded as ADR-0014 through ADR-0029.
+architecture-level decisions are recorded as ADR-0014 through ADR-0031.
 
-The remaining gaps are implementation gaps, not decision gaps: the compiler
-adapter, the packaging targets, and the release process do not exist yet.
+The remaining gaps are implementation gaps, not decision gaps: the validation of
+a schema document against the JSON Schema meta-schema and the first release
+itself do not exist yet.

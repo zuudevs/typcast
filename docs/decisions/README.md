@@ -39,6 +39,7 @@ explains why a decision was made; it does not replace the detailed specification
 | [ADR-0028](ADR-0028-typst-emitter.md) | The Typst emitter of the document IR | Accepted |
 | [ADR-0029](ADR-0029-asset-layer.md) | The asset layer of the document IR | Accepted |
 | [ADR-0030](ADR-0030-compiler-adapter.md) | The compiler adapter of the document IR | Accepted |
+| [ADR-0031](ADR-0031-packaging-and-publication.md) | The packaging and the publication of the SDK packages | Accepted |
 
 ## Template
 

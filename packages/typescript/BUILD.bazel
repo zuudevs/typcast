@@ -1,5 +1,6 @@
 load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("//bazel:packaging.bzl", "typcast_npm_package")
 load("//bazel:schemagen.bzl", "typcast_schema_source")
 
 package(
@@ -8,6 +9,8 @@ package(
 
 # The manifest carries the version of the release. The release gate reads it.
 exports_files([
+    "LICENSE",
+    "README.md",
     "package.json",
 ])
 
@@ -41,6 +44,19 @@ ts_project(
     transpiler = "tsc",
     declaration = True,
     out_dir = "lib",
+)
+
+# The package of the TypeScript SDK. The compiled files and the type
+# declarations of the SDK sit in the directory `lib` of the package, so that
+# the `exports` map of the manifest finds them.
+typcast_npm_package(
+    name = "npm_package",
+    license = "LICENSE",
+    manifest = "package.json",
+    output_dir = "npm_package",
+    readme = "README.md",
+    source_prefix = "packages/typescript",
+    sources = [":typcast"],
 )
 
 # The unit tests of the immutable document model. The manifest is an input for

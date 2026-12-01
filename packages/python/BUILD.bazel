@@ -1,4 +1,5 @@
 load("@rules_python//python:defs.bzl", "py_library")
+load("//bazel:packaging.bzl", "typcast_sdist", "typcast_wheel")
 load("//bazel:schemagen.bzl", "typcast_schema_source")
 
 package(
@@ -7,6 +8,8 @@ package(
 
 # The manifest carries the version of the release. The release gate reads it.
 exports_files([
+    "LICENSE",
+    "README.md",
     "pyproject.toml",
 ])
 
@@ -31,4 +34,29 @@ py_library(
     imports = [
         "src",
     ],
+)
+
+# The wheel of the Python SDK. The sources of the package sit in the
+# directory `typcast` of the wheel, so that an installer puts them in the
+# import path of the environment.
+typcast_wheel(
+    name = "wheel",
+    license = "LICENSE",
+    manifest = "pyproject.toml",
+    output_dir = "wheel",
+    readme = "README.md",
+    source_prefix = "packages/python/src",
+    sources = [":typcast"],
+)
+
+# The source distribution of the Python SDK. The sources keep the layout of
+# the repository, so that the manifest of the package finds them.
+typcast_sdist(
+    name = "sdist",
+    license = "LICENSE",
+    manifest = "pyproject.toml",
+    output_dir = "sdist",
+    readme = "README.md",
+    source_prefix = "packages/python",
+    sources = [":typcast"],
 )

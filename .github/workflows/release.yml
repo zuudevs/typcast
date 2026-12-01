@@ -1,4 +1,4 @@
-# Release verification.
+# Release verification and publication.
 #
 # The lane runs when a release tag is pushed. It verifies the version
 # consistency of the manifests and the tag, it builds and tests the tagged
@@ -7,8 +7,22 @@
 # is the archive of the build, and that every published schema resolves at
 # its versioned raw URL.
 #
-# The lane has read-only permissions and creates no release. The publishing
-# jobs arrive with the packaging targets (`BUILD-014`).
+# The lane then builds the artifacts of the two packages, installs them in
+# clean environments, publishes them to PyPI and to npm, and creates the
+# GitHub Release with the artifacts, the checksums, and the bill of
+# materials.
+#
+# The lane never publishes from a pull request. The publishing jobs use the
+# protected environment `release`, so a maintainer approves every publication.
+# The job that publishes to PyPI uses the trusted publishing of the registry
+# with an identity token of the workflow, and the job that publishes to npm
+# uses the token of the environment and the provenance of the registry.
+#
+# The identity of the release is the ref that triggered the lane, and the
+# manual input never names the checkout, the identity, or the lock. The
+# preflight job proves that the ref is a tag and that the manual input names
+# the same tag, and every other job waits for it, so a lane that runs on a
+# branch or with a mismatched input verifies nothing and publishes nothing.
 
 name: Release
 
@@ -27,16 +41,56 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.inputs.version || github.ref_name }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
-  RELEASE_TAG: ${{ github.event.inputs.version || github.ref_name }}
+  RELEASE_TAG: ${{ github.ref_name }}
 
 jobs:
+  # The preflight job reads the context of the run and proves that the lane
+  # may continue. It checks the type of the ref and the identity of the
+  # manual dispatch, and it reads no source and no secret.
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the release identity
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "the release must run on a tag, got the ref type '$REF_TYPE'" >&2
+            exit 1
+          fi
+          case "$EVENT_NAME" in
+            push | workflow_dispatch) ;;
+            *)
+              echo "the release must not run on the event '$EVENT_NAME'" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -z "$INPUT_VERSION" ]; then
+              echo "the manual dispatch needs the version input" >&2
+              exit 1
+            fi
+            if [ "$INPUT_VERSION" != "$REF_NAME" ]; then
+              echo "the version input does not name the ref '$REF_NAME'" >&2
+              exit 1
+            fi
+          fi
+          echo "the release identity is '$REF_NAME'"
+
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    needs:
+      - preflight
     strategy:
       fail-fast: false
       matrix:
@@ -47,7 +101,7 @@ jobs:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.version || github.ref }}
+          ref: ${{ github.ref }}
       - name: Set up Bazelisk
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
@@ -58,8 +112,16 @@ jobs:
             - MODULE.bazel.lock
             - .bazelversion
           cache-save: true
+      # The tag comes from the environment of the workflow, and the shell of
+      # the runner reads it. The two steps carry the syntax of their shell,
+      # because the shell of a runner on Windows is PowerShell and the shell
+      # of a runner on Linux is Bash.
       - name: Check the version consistency
-        run: bazel run //scripts:check_version -- --version "${{ env.RELEASE_TAG }}"
+        if: runner.os == 'Windows'
+        run: bazel run //scripts:check_version -- --version "$env:RELEASE_TAG"
+      - name: Check the version consistency
+        if: runner.os != 'Windows'
+        run: bazel run //scripts:check_version -- --version "$RELEASE_TAG"
       # The check reads the source tree of the checkout. On the tagged release
       # commit the published bundle is committed, so the check verifies that
       # the commit is a release commit.
@@ -73,11 +135,13 @@ jobs:
   schema:
     name: Published schema bundle
     runs-on: ubuntu-latest
+    needs:
+      - preflight
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.version || github.ref }}
+          ref: ${{ github.ref }}
       - name: Set up Bazelisk
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
@@ -93,7 +157,7 @@ jobs:
       - name: Check the published bundle against the build
         run: |
           bazel-bin/tools/publish/publish_schemas check \
-            --version "${{ env.RELEASE_TAG }}" \
+            --version "$RELEASE_TAG" \
             --input "$GITHUB_WORKSPACE/bazel-bin/specs/schemas" \
             --manifest "$GITHUB_WORKSPACE/bazel-bin/specs/schemas/schema_manifest.txt" \
             --published "$GITHUB_WORKSPACE/specs/schemas"
@@ -106,6 +170,230 @@ jobs:
       - name: Check that every published schema resolves at its versioned raw URL
         run: |
           bazel-bin/tools/publish/publish_schemas verify \
-            --version "${{ env.RELEASE_TAG }}" \
+            --version "$RELEASE_TAG" \
             --manifest "$GITHUB_WORKSPACE/bazel-bin/specs/schemas/schema_manifest.txt" \
             --published "$GITHUB_WORKSPACE/specs/schemas"
+
+  # The documentation gate is a precondition of the release, and it runs on
+  # the tagged commit, so that a release never carries a document that the
+  # gate rejects.
+  docs:
+    name: Documentation gate
+    runs-on: ubuntu-latest
+    needs:
+      - preflight
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Bazelisk
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: "true"
+          repository-cache: |
+            - MODULE.bazel
+            - MODULE.bazel.lock
+            - .bazelversion
+          cache-save: true
+      - name: Run the documentation checks
+        run: bazel test //scripts:docs_checks
+
+  install:
+    name: Install test
+    runs-on: ubuntu-latest
+    needs:
+      - verify
+      - preflight
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Bazelisk
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: "true"
+          repository-cache: |
+            - MODULE.bazel
+            - MODULE.bazel.lock
+            - .bazelversion
+          cache-save: true
+      # The test installs the wheel in a clean virtual environment and the npm
+      # package in a clean directory, and it runs a consumer against both.
+      - name: Install the artifacts in clean environments
+        run: bazel test //tests/packaging:python_install_test //tests/packaging:npm_install_test
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    needs:
+      - verify
+      - schema
+      - docs
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Bazelisk
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: "true"
+          repository-cache: |
+            - MODULE.bazel
+            - MODULE.bazel.lock
+            - .bazelversion
+          cache-save: true
+      - name: Build the artifacts of the release
+        run: |
+          bazel build \
+            //packages/python:wheel \
+            //packages/python:sdist \
+            //packages/typescript:npm_package \
+            //specs/schemas:schema_manifest \
+            //tools/packaging:build_package \
+            //tools/publish:publish_schemas
+      - name: Assemble the assets of the release
+        run: |
+          mkdir -p release/python release/npm
+          cp bazel-bin/packages/python/wheel/*.whl release/python/
+          cp bazel-bin/packages/python/sdist/*.tar.gz release/python/
+          cp bazel-bin/packages/typescript/npm_package/*.tgz release/npm/
+          cp LICENSE CHANGELOG.md release/
+          bazel-bin/tools/publish/publish_schemas archive \
+            --input "$GITHUB_WORKSPACE/specs/schemas" \
+            --manifest "$GITHUB_WORKSPACE/bazel-bin/specs/schemas/schema_manifest.txt" \
+            --output "release/typcast-schemas-$RELEASE_TAG.tar.gz"
+      - name: Write the checksums and the bill of materials
+        run: |
+          arguments=()
+          for artifact in \
+            release/python/*.whl \
+            release/python/*.tar.gz \
+            release/npm/*.tgz \
+            release/typcast-schemas-*.tar.gz; do
+            arguments+=(--artifact "$(basename "$artifact")=$artifact")
+          done
+          bazel-bin/tools/packaging/build_package checksums \
+            "${arguments[@]}" \
+            --output release/SHA256SUMS
+          bazel-bin/tools/packaging/build_package sbom \
+            --version "${RELEASE_TAG#v}" \
+            --output release/sbom.cyclonedx.json
+      # The paths are listed one by one, so that the root of the artifact is
+      # the directory `release` and every job finds the files at the path
+      # that the package job wrote them to.
+      - name: Upload the assets of the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            release/python
+            release/npm
+            release/typcast-schemas-*.tar.gz
+            release/SHA256SUMS
+            release/sbom.cyclonedx.json
+            release/LICENSE
+            release/CHANGELOG.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-pypi:
+    name: Publish to PyPI
+    runs-on: ubuntu-latest
+    needs:
+      - package
+      - install
+    environment: release
+    permissions:
+      contents: read
+      # The trusted publishing of the registry exchanges the identity of the
+      # workflow for a token of the publisher.
+      id-token: write
+    steps:
+      - name: Download the assets of the release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release
+      # The directory holds the wheel and the source distribution only, so
+      # that the archive of the schema bundle is never published to the
+      # registry.
+      - name: Publish the Python package
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: release/python
+          verbose: true
+
+  publish-npm:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    needs:
+      - package
+      - install
+    environment: release
+    permissions:
+      contents: read
+      # The provenance of the registry needs the identity of the workflow.
+      id-token: write
+    steps:
+      - name: Download the assets of the release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release
+      - name: Write the configuration of the registry
+        run: |
+          printf '%s\n' \
+            'registry=https://registry.npmjs.org/' \
+            '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' \
+            > "$HOME/.npmrc"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish the npm package
+        run: npm publish release/npm/*.tgz --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  release:
+    name: Create the GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - publish-pypi
+      - publish-npm
+    # The GitHub Release is a publication, so it waits for the same approval
+    # as the two registries.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Download the assets of the release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release
+      - name: Create the release
+        run: |
+          arguments=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            arguments+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --generate-notes \
+            "${arguments[@]}" \
+            release/python/*.whl \
+            release/python/*.tar.gz \
+            release/npm/*.tgz \
+            release/typcast-schemas-*.tar.gz \
+            release/SHA256SUMS \
+            release/sbom.cyclonedx.json \
+            release/LICENSE \
+            release/CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

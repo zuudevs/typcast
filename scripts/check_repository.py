@@ -61,6 +61,9 @@ IGNORED_DIRECTORIES = {
 # name on npm, so the name also identifies the SDK in a TypeScript import.
 SDK_PACKAGE = "typcast"
 
+# The license that both packages carry.
+LICENSE = "Apache-2.0"
+
 # The published schema files that the release commit adds to the source tree.
 # They are build outputs, so the development branch must not carry them.
 GENERATED_SCHEMA_DIRECTORY = "specs/schemas/api/types"
@@ -831,6 +834,128 @@ def check_npm_package_name(root: Path, report: Report) -> int:
     return 1
 
 
+def check_package_metadata(root: Path, report: Report) -> int:
+    """Checks that both package manifests carry the metadata of the release.
+
+    The manifests are the source of truth of the metadata of the published
+    packages, and the release specification names the fields that they must
+    carry. A manifest that misses a field publishes a package that the
+    registry cannot describe.
+    """
+    checked = 0
+    checked += _check_npm_metadata(root, report)
+    checked += _check_python_metadata(root, report)
+    return checked
+
+
+def _check_npm_metadata(root: Path, report: Report) -> int:
+    """Checks the metadata of the npm manifest of the TypeScript SDK."""
+    path = root / "packages" / "typescript" / "package.json"
+    if not path.is_file():
+        report.error("packages/typescript/package.json is missing")
+        return 0
+    document = read_json(path)
+    if document is None:
+        report.error("packages/typescript/package.json is not valid JSON")
+        return 1
+
+    if document.get("private") is True:
+        report.error(
+            "packages/typescript/package.json: the package must not be "
+            "private; the registry refuses a private package"
+        )
+    if document.get("license") != LICENSE:
+        report.error(
+            "packages/typescript/package.json: the license must be "
+            f"{LICENSE!r}, got {document.get('license')!r}"
+        )
+    if document.get("type") != "module":
+        report.error("packages/typescript/package.json: the package must be an ECMAScript module")
+    if document.get("sideEffects") is not False:
+        report.error("packages/typescript/package.json: the package must declare no side effect")
+    engines = document.get("engines")
+    if not isinstance(engines, dict) or "node" not in engines:
+        report.error("packages/typescript/package.json: the package must declare the runtime of Node.js")
+    for field in ("exports", "main", "module", "types", "files"):
+        if field not in document:
+            report.error(
+                f"packages/typescript/package.json: the package must declare {field!r}"
+            )
+    for field in ("repository", "homepage", "bugs"):
+        if field not in document:
+            report.error(
+                f"packages/typescript/package.json: the package must declare {field!r}"
+            )
+    return 1
+
+
+def _check_python_metadata(root: Path, report: Report) -> int:
+    """Checks the metadata of the Python manifest of the Python SDK."""
+    path = root / "packages" / "python" / "pyproject.toml"
+    if not path.is_file():
+        report.error("packages/python/pyproject.toml is missing")
+        return 0
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        report.error("packages/python/pyproject.toml is not valid TOML")
+        return 1
+    project = document.get("project")
+    if not isinstance(project, dict):
+        report.error("packages/python/pyproject.toml: the manifest holds no project table")
+        return 1
+
+    if project.get("license") != LICENSE:
+        report.error(
+            "packages/python/pyproject.toml: the license must be "
+            f"{LICENSE!r}, got {project.get('license')!r}"
+        )
+    for field in ("readme", "license-files"):
+        if field not in project:
+            report.error(
+                f"packages/python/pyproject.toml: the project table must declare {field!r}"
+            )
+    for field in ("authors", "maintainers"):
+        if not project.get(field):
+            report.error(
+                f"packages/python/pyproject.toml: the project table must declare {field!r}"
+            )
+    if not project.get("urls"):
+        report.error("packages/python/pyproject.toml: the project table must declare the addresses of the project")
+    if not project.get("classifiers"):
+        report.error("packages/python/pyproject.toml: the project table must declare classifiers")
+    return 1
+
+
+def check_package_licenses(root: Path, report: Report) -> int:
+    """Checks that every package carries the license of the repository.
+
+    The license of the repository is the license of the packages. A package
+    that carries another text publishes a license that the repository does
+    not hold.
+    """
+    source = root / "LICENSE"
+    if not source.is_file():
+        report.error("LICENSE is missing; the repository must publish its license")
+        return 0
+    expected = source.read_bytes()
+    checked = 0
+    packages = root / "packages"
+    if not packages.is_dir():
+        return 0
+    for path in sorted(packages.glob("*/LICENSE")):
+        checked += 1
+        if not path.is_file():
+            report.error(f"{relative_to_root(path, root)}: is not a file")
+            continue
+        if path.read_bytes() != expected:
+            report.error(
+                f"{relative_to_root(path, root)}: the license differs from the "
+                "license of the repository"
+            )
+    return checked
+
+
 def check_dependabot(root: Path, report: Report) -> int:
     """Checks that Dependabot watches every dependency manifest.
 
@@ -970,6 +1095,8 @@ def main(argv: list[str] | None = None) -> int:
     bazel_version = check_bazel_version(root, report)
     ignore_file = check_gitignore(root, report)
     npm_name = check_npm_package_name(root, report)
+    metadata = check_package_metadata(root, report)
+    licenses = check_package_licenses(root, report)
     dependabot = check_dependabot(root, report)
     security_policy = check_security_policy(root, report)
     scope = check_scope_document(root, report)
@@ -989,6 +1116,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"bazel version files checked: {bazel_version}")
     print(f"ignore files checked: {ignore_file}")
     print(f"npm manifests checked: {npm_name}")
+    print(f"package manifests checked: {metadata}")
+    print(f"package licenses checked: {licenses}")
     print(f"dependency configurations checked: {dependabot}")
     print(f"security policies checked: {security_policy}")
     print(f"scope documents checked: {scope}")

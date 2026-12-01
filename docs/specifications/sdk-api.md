@@ -528,6 +528,26 @@ collection. A single error may carry multiple diagnostics.
   later minor version and requires a separate consumer test.
 - The JavaScript package is the compiled output of the TypeScript source; it is
   not a separate implementation.
+- The manifest of every package is the single source of truth of its metadata.
+  The manifest of the Python SDK names the readme, the license, the files of the
+  license, the authors, the maintainers, the addresses of the project, and the
+  classifiers. The manifest of the npm SDK names the license, the map of the
+  exports with the types, the `main`, the `module`, the `types`, the `files`,
+  the addresses of the project, the runtime of Node.js, and the flag
+  `sideEffects`. The flag `private` is removed, because the registry refuses a
+  private package.
+- The license of the repository is the license of the packages. Every package
+  carries a copy of the file `LICENSE`, because the manifest of the Python
+  package names the file of the license with a path that is relative to the
+  package, and the source distribution must be installable on its own. The
+  repository gate rejects a copy that differs from the file of the root.
+- The published packages expose no type of Node.js and no type of the build
+  system. The public API of the SDKs is the same in the source tree and in the
+  installed package.
+- The install tests install the wheel in a clean virtual environment and the
+  npm package in a clean directory, and they run a consumer against both. The
+  consumer imports the package by its name, checks the version, and builds a
+  document and emits its Typst source.
 
 ## Requirements
 
@@ -551,13 +571,13 @@ collection. A single error may carry multiple diagnostics.
 | API-016 | Python and TypeScript MUST use the same diagnostic shape. | IMPLEMENTED | The `Diagnostic` shape of `typcast.diagnostics` and of `packages/typescript/src/diagnostics.ts`; the contract runners compare the code of every negative fixture. |
 | API-017 | Python and TypeScript MUST produce identical `.typ` bytes for the same fixture. | IMPLEMENTED | `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`; both runners compare their output with the same golden file under `tests/fixtures/expected/`. |
 | API-018 | The package root MUST export the public API. | IMPLEMENTED | `//packages/python/tests:model_tests` imports every public type from `typcast`; `//packages/typescript:model_test_run` imports every public type from the package root. |
-| API-019 | The npm package MUST expose ESM and type declarations. | CONFIRMED | Package test. |
+| API-019 | The npm package MUST expose ESM and type declarations. | IMPLEMENTED | `//packages/typescript:npm_package` writes the compiled files and their declarations, and `//tests/packaging:npm_install_test` installs the package and runs a consumer against it. |
 | API-020 | The public API MUST be stable from `1.0.0`. | CONFIRMED | Release review. |
 | API-021 | Deprecations MUST be documented for at least one minor release. | CONFIRMED | Release review. |
 | API-022 | Internal modules MUST NOT be documented as public API. | CONFIRMED | API review. |
 | API-023 | `asset_root` MUST be required only for compilation that needs assets. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the asset cases of both SDKs, and the fixtures of `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
 | API-024 | The builder MUST be documented as mutable, single-document, and not thread-safe. | IMPLEMENTED | The builder sections of this document, and `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run`; the snapshot cases of both SDKs. |
-| API-025 | The npm package MUST be ESM-only for `1.0.0`; CommonJS support is DEFERRED. | CONFIRMED | Package and consumer tests. |
+| API-025 | The npm package MUST be ESM-only for `1.0.0`; CommonJS support is DEFERRED. | IMPLEMENTED | `packages/typescript/package.json` declares `type = "module"` and the map of the exports with no CommonJS entry, and `//tests/packaging:npm_install_test` imports the package as an ECMAScript module. |
 | API-026 | The package root MUST export the version of the package, and the export MUST match the package manifest. | IMPLEMENTED | `//packages/python/tests:model_tests` and `//packages/typescript:model_test_run`; the version cases, and `//scripts:repository_checks` compares every export with its manifest. |
 | API-027 | The validation configuration MUST be passed per call and MUST NOT be stored in the document; in this release it MUST hold the raw size limit only, and an invalid limit MUST raise `ConfigError` with `TYPCAST-CONFIG-0004`. | IMPLEMENTED | `//packages/python/tests:validation_tests` and `//packages/typescript:validation_test_run`; the configuration cases of both SDKs, and the `ConfigError` case of both SDKs. |
 | API-028 | `build()` MUST take the validation configuration per call, MUST apply its raw size limit to the validation run of the build, and MUST NOT store it in the document; a configuration that is not a configuration object MUST raise `ApiUsageError` with `TYPCAST-API-0001` and the path `/build`. | IMPLEMENTED | `//packages/python/tests:builder_tests` and `//packages/typescript:builder_test_run`; the configuration cases of both SDKs, and the fixtures of `//tests/contract:builder_py` and `//tests/contract:builder_ts_test`. |
@@ -565,6 +585,7 @@ collection. A single error may carry multiple diagnostics.
 | API-030 | Each SDK MUST expose `to_typst(config=None)` and `toTypst(options?)` on the document, MUST return the Typst source of the document as a string, MUST validate the document again before the emission, MUST raise `ValidationError` on error diagnostics, MUST NOT read assets or invoke the compiler, and MUST NOT store the configuration in the document. | IMPLEMENTED | `//packages/python/tests:emitter_tests` and `//packages/typescript:emitter_test_run`; the cases of both SDKs, and the runners `//tests/contract:typst_py` and `//tests/contract:typst_ts_test`. |
 | API-031 | Each SDK MUST expose `resolve_assets(document, config)` and `resolveAssets(document, options)` and `stage_assets(plan, destination)` and `stageAssets(plan, destination)`, MUST take the asset root per call, MUST NOT store it in the document, MUST raise `AssetError` for a path that breaks a rule of the assets specification, and MUST copy the referenced files into a workspace that mirrors their relative paths. | IMPLEMENTED | `//packages/python/tests:asset_tests` and `//packages/typescript:asset_test_run`; the cases of both SDKs, and the runners `//tests/contract:assets_py` and `//tests/contract:assets_ts_test`. |
 | API-032 | Each SDK MUST expose `compile_pdf(document, output_path=None, config=None)` and `compilePdf(document, options?)` and `write_pdf(document, path, config=None)` and `writePdf(document, path, options?)`, MUST take the compiler path, the asset root, the timeout, and the flag that allows an unsupported Typst version per call, MUST NOT store them in the document, MUST validate the document again before the compilation, and MUST raise `CompileError` for a failure of the compiler. | IMPLEMENTED | `//packages/python/tests:compiler_tests` and `//packages/typescript:compiler_test_run`; the cases of both SDKs, and the runners `//tests/contract:compiler_py` and `//tests/contract:compiler_ts_test`. |
+| API-033 | The manifest of every package MUST be the single source of truth of its metadata, MUST carry the metadata that the release specification names, and MUST NOT carry the flag `private`; the repository gate MUST reject a manifest that misses that metadata. | IMPLEMENTED | `//scripts:repository_checks` reads both manifests and rejects a missing field, a wrong license, and a private package; the cases of `//scripts/tests:repository_tests`, and the install tests `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`. |
 
 ## Open questions
 
@@ -588,3 +609,5 @@ collection. A single error may carry multiple diagnostics.
 - [ADR-0027](../decisions/ADR-0027-instance-validation-against-the-json-schema-contract.md)
 - [ADR-0028](../decisions/ADR-0028-typst-emitter.md)
 - [ADR-0029](../decisions/ADR-0029-asset-layer.md)
+- [ADR-0030](../decisions/ADR-0030-compiler-adapter.md)
+- [ADR-0031](../decisions/ADR-0031-packaging-and-publication.md)

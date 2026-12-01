@@ -2,10 +2,43 @@
   "name": "typcast",
   "version": "0.1.0",
   "description": "JavaScript and TypeScript SDK for generating Typst documents with Typcast.",
-  "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
   "engines": {
     "node": ">=22"
+  },
+  "main": "./lib/src/index.js",
+  "module": "./lib/src/index.js",
+  "types": "./lib/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/src/index.d.ts",
+      "import": "./lib/src/index.js",
+      "default": "./lib/src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "typst",
+    "document",
+    "pdf",
+    "code-generation"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zuudevs/typcast.git"
+  },
+  "homepage": "https://github.com/zuudevs/typcast#readme",
+  "bugs": {
+    "url": "https://github.com/zuudevs/typcast/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

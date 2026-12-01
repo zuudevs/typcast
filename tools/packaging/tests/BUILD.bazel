@@ -1,0 +1,20 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+package(
+    default_visibility = ["//visibility:public"],
+)
+
+# The unit tests of the packaging tool. The tests write their artifacts in a
+# temporary directory, so they need no file of the repository and no network
+# access.
+py_test(
+    name = "packaging_tests",
+    size = "small",
+    srcs = [
+        "test_packaging.py",
+    ],
+    main = "test_packaging.py",
+    deps = [
+        "//tools/packaging:packaging_lib",
+    ],
+)

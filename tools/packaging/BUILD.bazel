@@ -1,0 +1,27 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+
+package(
+    default_visibility = ["//visibility:public"],
+)
+
+# The builder of the release artifacts. The tool uses the standard library
+# only, so the build needs no third-party backend and no network access.
+py_library(
+    name = "packaging_lib",
+    srcs = glob(
+        ["src/typcast_packaging/**/*.py"],
+        exclude = ["src/typcast_packaging/__main__.py"],
+    ),
+    imports = ["src"],
+)
+
+py_binary(
+    name = "build_package",
+    srcs = [
+        "src/typcast_packaging/__main__.py",
+    ],
+    main = "src/typcast_packaging/__main__.py",
+    deps = [
+        ":packaging_lib",
+    ],
+)
