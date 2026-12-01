@@ -2,7 +2,7 @@
 
 Status: CONFIRMED / PROPOSED
 Scope: Normative
-Last updated: 2026-11-24
+Last updated: 2026-12-01
 
 ## Purpose
 
@@ -140,6 +140,30 @@ with the classification.
 - Registry-native attestations, such as npm provenance, are optional.
 - Registry integrity is relied on for transport and storage.
 
+## Release identity
+
+The identity of a release is the ref that triggered the release lane, and the
+lane proves that the ref is a tag before any other job runs.
+
+- The lane runs only on a tag, and a manual dispatch must name the same tag as
+  the ref that triggered it.
+- The manual input names neither the checkout, nor the identity of the
+  release, nor the concurrency lock.
+- Every checkout of the lane reads the ref that triggered the lane, so that
+  every artifact comes from the ref that the preflight proved.
+- The scripts of the lane hold no context expression, so no value of the
+  context becomes a part of a command line.
+- Every job of the lane waits for the preflight, and every publishing job waits
+  for every gate.
+- The repository gate rejects a release workflow that breaks these rules, so a
+  change that weakens them fails the documentation gate of the pull request.
+
+The environment `release` exists with a branch policy, but it names no
+required reviewer yet, so the approval of a publication is not enforced. The
+secret `NPM_TOKEN` of the environment is not configured yet, so the
+publication to npm cannot run. Both are settings of the repository, and the
+code of the lane names them without assuming a value.
+
 ## Data handling
 
 - The SDK does not send documents over the network.
@@ -161,7 +185,8 @@ with the classification.
 | No dependency update bot | Vulnerabilities age. | CLOSED. The security updates of Dependabot are enabled, and `.github/dependabot.yml` covers every dependency manifest. |
 | No SBOM | Release lacks supply-chain record. | CLOSED. The builder writes a CycloneDX 1.6 JSON bill of materials, and the release lane attaches it. |
 | No checksums | Artifacts are not independently verifiable. | CLOSED. The builder writes `SHA256SUMS`, and the release lane attaches it. |
-| No release environment | Publishing is not protected. | OPEN. The publishing jobs use the protected environment `release`, and the maintainers create it with the required reviewers. |
+| No release environment | Publishing is not protected. | OPEN. The environment `release` exists with a branch policy, but it names no required reviewer yet, so the approval of a publication is not enforced. |
+| No npm token | The publication to npm cannot run. | OPEN. The secret `NPM_TOKEN` of the environment `release` is not configured. The lane names the secret and the maintainers set it. |
 | `.gitignore` lacks `.env` | Accidental secret commit risk. | CLOSED. The ignore file holds the `.env` and `.env.*` patterns, and the repository checks enforce it. |
 | Raw Typst not sandboxed | Untrusted raw input is dangerous. | CONFIRMED limitation |
 
@@ -194,9 +219,15 @@ with the classification.
 | SEC-023 | Artifact signing and SLSA provenance MUST be Post-MVP. | DEFERRED | Scope review. |
 | SEC-024 | The vulnerability response targets MUST be the ones defined in `SECURITY.md` and in this document. | CONFIRMED | Policy review. |
 | SEC-025 | The SBOM MUST be generated in CycloneDX 1.6 JSON and attached to each release. | IMPLEMENTED | `//tools/packaging:build_package sbom`; the bill of materials cases of `//tools/packaging/tests:packaging_tests`. |
+| SEC-026 | The release lane MUST prove before any other job runs that the ref that triggered it is a tag, and a manual dispatch MUST name the same tag. | IMPLEMENTED | The `preflight` job of `.github/workflows/release.yml`; the repository gate rejects a release workflow whose preflight does not. |
+| SEC-027 | The identity of the release, the source of every checkout, and the concurrency lock MUST come from the ref that triggered the release lane, and the scripts of the lane MUST NOT hold a context expression. | IMPLEMENTED | `RELEASE_TAG` is the name of the ref, every checkout reads the ref, the scripts read the environment of their step; the repository gate rejects a release workflow that breaks the rules. |
+| SEC-028 | Every job of the release lane MUST wait for the preflight, and every publishing job MUST wait for every gate and MUST use the protected environment `release`. | IMPLEMENTED | The `needs` and the `environment` of the jobs of `.github/workflows/release.yml`; the repository gate rejects a release workflow whose graph breaks the rules. |
 
 ## Open questions
 
+- Which maintainers approve the protected environment `release`? The
+  environment exists with a branch policy, but it names no required reviewer
+  yet, so the approval is not enforced.
 - Which tool generates the CycloneDX SBOM?
 - Is an external sandbox recommended for all compiler runs or only untrusted
   raw input?

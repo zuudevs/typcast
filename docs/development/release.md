@@ -2,7 +2,7 @@
 
 Status: CONFIRMED / PROPOSED
 Scope: Normative
-Last updated: 2026-11-28
+Last updated: 2026-12-01
 
 ## Purpose
 
@@ -24,6 +24,17 @@ Typcast uses lockstep SemVer:
   stable release gate.
 - The schema is published from the tagged commit under `specs/schemas/` and is
   referenced through versioned raw URLs at that tag.
+
+The pre-release form of the tag is a rule of the model, but the tooling of the
+repository accepts only the stable form today. `//scripts:check_version`, the
+publisher of the schemas, the contract test of the schemas, and the
+documentation gate read the tag with the pattern `^v\d+\.\d+\.\d+$`, so a tag
+such as `v1.0.0-alpha.1` is refused by all four of them. The release lane
+therefore supports the stable form only, and the lane and the documentation do
+not change the pattern of the tag. The support of the pre-release form is a
+separate change, because it touches the version check, the publisher, the
+contract of the schema, and the rules of the two registries, and because the
+rules of the version live in several places that must not drift apart.
 
 ## Artifacts
 
@@ -376,6 +387,7 @@ bazel-bin/tools/publish/publish_schemas.exe compare-archives \
 
 | Gate | Requirement |
 |---|---|
+| Preflight | The ref that triggered the lane is a tag, and the input of a manual dispatch names the same tag. |
 | Build | `bazel build //...` passes on Windows and Linux. |
 | Unit and contract tests | All pass. |
 | Schema tests | Bundle and all `$ref` values validate. |
@@ -422,8 +434,10 @@ jobs are:
 
 | Job | Gate or action |
 |---|---|
+| `preflight` | The type of the ref and the identity of the manual dispatch. |
 | `verify` | The version consistency, the repository checks, the build, and the test lane on Windows and Linux. |
 | `schema` | The published bundle against the build, the archives against each other, and every published schema at its versioned raw URL. |
+| `docs` | The documentation gate on the tagged commit. |
 | `install` | The install tests of the wheel and of the npm package. |
 | `package` | The build of the artifacts, the assembly of the assets, the checksums, and the bill of materials. |
 | `publish-pypi` | The publication of the wheel and of the source distribution to PyPI. |
@@ -435,11 +449,29 @@ of the gates. The lane has no trigger for a pull request, so it never
 publishes from a pull request. The publishing jobs use the protected
 environment `release`, so a maintainer approves every publication.
 
+### The identity of the release
+
+The identity of the release is the ref that triggered the lane, and the input
+of a manual dispatch names neither the checkout nor the identity nor the lock.
+The `preflight` job proves that the ref is a tag and that the input of a
+manual dispatch names the same tag, and every other job waits for it. A lane
+that runs on a branch, or a manual dispatch whose input names another tag,
+fails the preflight and verifies nothing and publishes nothing.
+
+The preflight does not repeat the rules of the version. The version check of
+the repository owns the format of the tag, and a change of that format is a
+change of the publisher, the version check, and the contract of the schema.
+
+The scripts of the lane read the context of the run through the environment of
+their step, so no value of the context becomes a part of a command line.
+
 The job that publishes to PyPI uses the trusted publishing of the registry with
 the identity token of the workflow, so no secret of the repository is needed.
 The job that publishes to npm writes the token of the environment into the
 configuration of the client and publishes the archive with the provenance of
-the registry, which needs the identity token of the workflow as well.
+the registry, which needs the identity token of the workflow as well. The
+secret `NPM_TOKEN` of the environment is not configured yet, so the
+publication to npm is not ready to run.
 
 The release job attaches the schema archive of the published bundle, the
 checksums of every artifact, and the bill of materials. A pre-release is
@@ -500,6 +532,13 @@ same bill of materials.
 
 ## Pre-release and stable release
 
+The rules of the pre-release form below are the rules of the release model.
+They are not implemented yet: the tooling of the repository accepts only the
+stable form `vX.Y.Z`, so a pre-release cannot be published today. The release
+lane and this document keep the rules of the model without a second copy of
+the pattern of the tag, and the change that implements the form is a separate
+change.
+
 Pre-release:
 
 - Version `1.0.0-alpha.N` or `1.0.0-beta.N`.
@@ -507,6 +546,8 @@ Pre-release:
 - Not marked as latest.
 - Used to validate installation and compiler behavior.
 - Does not satisfy the `1.0.0` gate.
+- Blocked today: the version check, the publisher of the schemas, the contract
+  test of the schemas, and the documentation gate accept only `vX.Y.Z`.
 
 Stable `1.0.0`:
 
@@ -536,10 +577,11 @@ Stable `1.0.0`:
 | npm private | Removed. The repository checks reject a private package. |
 | Schema contract version | `1.0.0`. The publisher replaces it with the release tag. |
 | Packaging targets | `//packages/python:wheel`, `//packages/python:sdist`, and `//packages/typescript:npm_package`. The builder is `//tools/packaging:build_package`, and the artifacts are deterministic. |
-| Release workflow | `.github/workflows/release.yml` verifies the release, installs the artifacts, publishes them to PyPI and to npm, and creates the GitHub Release. The publishing jobs use the protected environment `release`. |
+| Release workflow | `.github/workflows/release.yml` proves the identity of the release, verifies the release, installs the artifacts, publishes them to PyPI and to npm, and creates the GitHub Release. The publishing jobs use the protected environment `release`. |
 | Version check | `//scripts:check_version` compares the manifests, the contract version of every schema source, and the changelog with the tag. |
 | Release preparation | `//scripts:prepare_release` sets the release version, publishes the bundle, and verifies the result. The command is ready; no release has run. |
 | Changelog | `CHANGELOG.md` present at the repository root. It has no released entry yet. |
+| Pre-release tags | Not supported yet. The version check, the publisher of the schemas, the contract test of the schemas, and the documentation gate accept only `vX.Y.Z`, so a tag such as `v1.0.0-alpha.1` is refused. The support of the form is a separate change. |
 | License | `LICENSE` present at the repository root and copied into both packages. The repository checks reject a copy that differs. |
 | Security policy | `SECURITY.md` present at the repository root. |
 | Tag | None. |
@@ -555,7 +597,7 @@ Stable `1.0.0`:
 | REL-001 | Python, npm, and schema versions MUST be lockstep. | CONFIRMED | Version check. |
 | REL-002 | Release tags MUST use `vX.Y.Z`. | CONFIRMED | Tag check. |
 | REL-003 | The first stable release MUST be `1.0.0`. | CONFIRMED | Release review. |
-| REL-004 | Pre-releases MUST use `-alpha.N` or `-beta.N`. | CONFIRMED | Tag check. |
+| REL-004 | Pre-releases MUST use `-alpha.N` or `-beta.N`. | CONFIRMED | Tag check. The tooling of the repository accepts only the stable form of the tag today, so the form is a rule of the model and not yet a rule that the tooling enforces. |
 | REL-005 | The release MUST produce a wheel and sdist. | IMPLEMENTED | `//packages/python:wheel` and `//packages/python:sdist`; the archive cases of `//tools/packaging/tests:packaging_tests`. |
 | REL-006 | The release MUST produce an npm tarball. | IMPLEMENTED | `//packages/typescript:npm_package`; the package cases of `//tools/packaging/tests:packaging_tests`. |
 | REL-007 | The release MUST produce a schema archive as a gzip-compressed tarball whose bytes are identical on every platform. | CONFIRMED | Artifact check. |
@@ -592,10 +634,19 @@ Stable `1.0.0`:
 | REL-038 | The release MUST install the wheel in a clean virtual environment and the npm package in a clean directory, and MUST run a consumer against both before it publishes. | IMPLEMENTED | `//tests/packaging:python_install_test` and `//tests/packaging:npm_install_test`; the consumer checks the version, the location, the license, and the emitter. |
 | REL-039 | The release MUST publish the wheel and the source distribution to PyPI and the npm package to npm, and the publishing jobs MUST use the protected environment `release` and an identity token or a token of the environment. | IMPLEMENTED | The `publish-pypi` and `publish-npm` jobs of the release lane. |
 | REL-040 | The GitHub Release MUST carry the artifacts, the checksums, the bill of materials, the license, and the changelog. | IMPLEMENTED | The `release` job of the release lane attaches every asset. |
+| REL-041 | The release lane MUST prove before any other job runs that the ref that triggered it is a tag, and a manual dispatch MUST name the same tag as that ref. | IMPLEMENTED | The `preflight` job of `.github/workflows/release.yml`; the repository gate rejects a release workflow whose preflight does not. |
+| REL-042 | The identity of the release, the source of every checkout, and the concurrency lock MUST come from the ref that triggered the release lane, and the manual input MUST name none of them. | IMPLEMENTED | `RELEASE_TAG` is the name of the ref, every checkout reads the ref, the concurrency group names the ref; the repository gate rejects a release workflow that breaks the rules. |
+| REL-043 | The scripts of the release lane MUST NOT hold a context expression, and the context of the run MUST reach a script through the environment of its step. | IMPLEMENTED | The scripts of `.github/workflows/release.yml`; the repository gate rejects a release workflow with a context expression in a script. |
+| REL-044 | Every job of the release lane MUST wait for the preflight, and every publishing job MUST wait for every gate of the lane. | IMPLEMENTED | The `needs` of the jobs of `.github/workflows/release.yml`; the repository gate rejects a release workflow whose graph breaks the rules. |
+| REL-045 | The documentation gate MUST run on the release lane, and the packaging job MUST wait for it. | IMPLEMENTED | The `docs` job of `.github/workflows/release.yml` runs `bazel test //scripts:docs_checks`, and the `package` job waits for it. |
+| REL-046 | The repository gate MUST reject a release workflow that breaks `REL-041` to `REL-045`, and it MUST keep the rules that apply to the pull request workflows. | IMPLEMENTED | `scripts/validate_docs.py`; `//scripts/tests:docs_tests`; the release workflow cases and the pull request workflow cases of the gate. |
 
 ## Open questions
 
-- Is the first public release an alpha, a beta, or `1.0.0` directly?
+- Is the first public release an alpha, a beta, or `1.0.0` directly? The
+  tooling of the repository accepts only the stable form of the tag today, so
+  an alpha or a beta needs the change of the version check, the publisher, the
+  contract of the schema, and the rules of the two registries.
 - Which tool generates the CycloneDX SBOM?
 - Is npm trusted publishing available for the account?
 - What is the exact support window for old minor versions?

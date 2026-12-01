@@ -565,6 +565,447 @@ def is_pull_request_workflow(lines: list[str]) -> bool:
     return any(line.strip() == "pull_request:" for line in lines)
 
 
+# The contract of the release workflow. The workflow that publishes a release
+# reads the identity of the release from the ref that triggered the lane, it
+# proves that the ref is a tag before any other job runs, and it keeps every
+# context expression out of the scripts.
+RELEASE_ENVIRONMENT = "release"
+PREFLIGHT_JOB = "preflight"
+RELEASE_TAG_VARIABLE = "RELEASE_TAG"
+TRIGGER_REF = "github.ref"
+TRIGGER_REF_NAME = "github.ref_name"
+TRIGGER_REF_TYPE = "github.ref_type"
+DISPATCH_INPUT = "inputs.version"
+DOCUMENTATION_GATE_TARGET = "//scripts:docs_checks"
+
+
+def _indent_of(line: str) -> int:
+    """Returns the number of spaces that a line is indented with."""
+    return len(line) - len(line.lstrip(" "))
+
+
+def _unquote(value: str) -> str:
+    """Returns the value of a scalar without its quotes."""
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
+def _dedent(block: list[str]) -> list[str]:
+    """Returns the lines of a block without their common indentation."""
+    widths = [_indent_of(line) for line in block if line.strip()]
+    if not widths:
+        return []
+    width = min(widths)
+    return [line[width:] if line.strip() else "" for line in block]
+
+
+def _read_value(
+    lines: list[str],
+    index: int,
+    value: str,
+    indent: int,
+) -> tuple[object, int]:
+    """Reads the value of a key and returns it with the next index.
+
+    The value is a scalar, a block of scalars, or the node below the key.
+    """
+    if value in ("|", ">", "|-", ">-", "|+", ">+"):
+        block: list[str] = []
+        while index < len(lines):
+            candidate = lines[index]
+            if candidate.strip() and _indent_of(candidate) <= indent:
+                break
+            block.append(candidate)
+            index += 1
+        return "\n".join(_dedent(block)), index
+
+    if value:
+        return _unquote(value), index
+
+    child = index
+    while child < len(lines):
+        candidate = lines[child].strip()
+        if candidate and not candidate.startswith("#"):
+            break
+        child += 1
+    if child >= len(lines) or _indent_of(lines[child]) <= indent:
+        return None, index
+    node, index = _read_node(lines, index, _indent_of(lines[child]))
+    return node, index
+
+
+def _read_node(lines: list[str], index: int, indent: int) -> tuple[object, int]:
+    """Reads the node of a workflow that starts at the given indentation.
+
+    The parser reads the shapes that the workflows of the repository use: a
+    mapping of keys, a list of items, and a block of scalars. It returns the
+    node and the index of the line after it.
+    """
+    while index < len(lines):
+        stripped = lines[index].strip()
+        if stripped and not stripped.startswith("#"):
+            break
+        index += 1
+    if index >= len(lines) or _indent_of(lines[index]) < indent:
+        return None, index
+
+    stripped = lines[index].strip()
+    if stripped.startswith("- "):
+        items: list[object] = []
+        while index < len(lines):
+            line = lines[index]
+            current = line.strip()
+            if not current or current.startswith("#"):
+                index += 1
+                continue
+            if _indent_of(line) != indent or not current.startswith("- "):
+                break
+            content = current[2:].strip()
+            item_indent = indent + 2
+            if ":" not in content:
+                items.append(_unquote(content))
+                index += 1
+                continue
+            key, _, value = content.partition(":")
+            key = key.strip()
+            index += 1
+            item: dict[str, object] = {}
+            parsed, index = _read_value(lines, index, value.strip(), item_indent)
+            item[key] = parsed
+            rest, index = _read_node(lines, index, item_indent)
+            if isinstance(rest, dict):
+                item.update(rest)
+            items.append(item)
+        return items, index
+
+    if ":" not in stripped:
+        return _unquote(stripped), index
+
+    mapping: dict[str, object] = {}
+    while index < len(lines):
+        line = lines[index]
+        current = line.strip()
+        if not current or current.startswith("#"):
+            index += 1
+            continue
+        line_indent = _indent_of(line)
+        if line_indent < indent:
+            break
+        if line_indent > indent or current.startswith("- "):
+            index += 1
+            continue
+        key, _, value = current.partition(":")
+        key = key.strip()
+        index += 1
+        parsed, index = _read_value(lines, index, value.strip(), indent)
+        mapping[key] = parsed
+    return mapping, index
+
+
+def parse_workflow(text: str) -> dict:
+    """Reads the structure of a workflow file.
+
+    The parser reads the jobs of the workflow, their needs, their
+    environment, and their steps.
+    """
+    document, _ = _read_node(text.splitlines(), 0, 0)
+    if not isinstance(document, dict):
+        return {}
+    return document
+
+
+def _mapping(value: object) -> dict:
+    """Returns the value when it is a mapping, and an empty mapping otherwise."""
+    return value if isinstance(value, dict) else {}
+
+
+def _scalar(value: object) -> str:
+    """Returns the value when it is a string, and an empty string otherwise."""
+    return value if isinstance(value, str) else ""
+
+
+def _strings(value: object) -> list[str]:
+    """Returns the value when it is a list of strings, and an empty list otherwise."""
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, str)]
+
+
+def _steps(job: dict) -> list[dict]:
+    """Returns the steps of a job."""
+    steps = job.get("steps")
+    if not isinstance(steps, list):
+        return []
+    return [step for step in steps if isinstance(step, dict)]
+
+
+def _needed_jobs(jobs: dict, name: str) -> set[str]:
+    """Returns the jobs that a job needs, directly or indirectly."""
+    seen: set[str] = set()
+    pending = _strings(_mapping(jobs.get(name)).get("needs"))
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        pending.extend(_strings(_mapping(jobs.get(current)).get("needs")))
+    return seen
+
+
+def _walk_strings(value: object, path: tuple[str, ...]) -> list[tuple[tuple[str, ...], str]]:
+    """Returns every string of a structure together with its path."""
+    found: list[tuple[tuple[str, ...], str]] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            found.extend(_walk_strings(item, path + (str(key),)))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            found.extend(_walk_strings(item, path + (str(index),)))
+    elif isinstance(value, str):
+        found.append((path, value))
+    return found
+
+
+def _format_path(path: tuple[str, ...]) -> str:
+    """Returns the path of a value as a readable name."""
+    return ".".join(path)
+
+
+def _variable_for(environment: dict, expression: str) -> str | None:
+    """Returns the variable that holds the value of a context expression."""
+    for name, value in environment.items():
+        if expression in _scalar(value):
+            return name
+    return None
+
+
+def _operand(name: str) -> str:
+    """Returns the pattern of a value that a script compares."""
+    return rf"\"?\$?\s*{re.escape(name)}\b\"?"
+
+
+def _compares(script: str, left: str, right: str) -> bool:
+    """Returns whether a script compares two values with an equality test."""
+    pattern = (
+        rf"{_operand(left)}\s*(==|!=)\s*{_operand(right)}"
+        rf"|{_operand(right)}\s*(==|!=)\s*{_operand(left)}"
+    )
+    return re.search(pattern, script) is not None
+
+
+def is_release_workflow(rel: str, document: dict) -> bool:
+    """Returns whether the workflow publishes a release.
+
+    The release workflow is the file that carries the name of the lane, and
+    every workflow that uses the protected environment of the release
+    publishes and must keep the contract.
+    """
+    if Path(rel).name in ("release.yml", "release.yaml"):
+        return True
+    for job in _mapping(document.get("jobs")).values():
+        if _scalar(job.get("environment")) == RELEASE_ENVIRONMENT:
+            return True
+    return False
+
+
+def check_release_input(rel: str, document: dict, report: Report) -> None:
+    """Checks that the manual input reaches the preflight only.
+
+    The input of the manual dispatch may only be compared with the ref of
+    the preflight. A checkout, a lock, or an identity that reads the input
+    would let a run of the lane name a version that the trigger does not
+    name.
+    """
+    jobs = _mapping(document.get("jobs"))
+    preflight = _mapping(jobs.get(PREFLIGHT_JOB))
+    allowed: set[tuple[str, ...]] = set()
+    steps = preflight.get("steps")
+    if isinstance(steps, list):
+        for index, step in enumerate(steps):
+            if not isinstance(step, dict):
+                continue
+            for key, value in _mapping(step.get("env")).items():
+                if DISPATCH_INPUT in _scalar(value):
+                    allowed.add(
+                        ("jobs", PREFLIGHT_JOB, "steps", str(index), "env", str(key))
+                    )
+
+    for path, value in _walk_strings(document, ()):
+        if DISPATCH_INPUT not in value or path in allowed:
+            continue
+        report.error(
+            f"{rel}: the manual input must not reach {_format_path(path)}"
+        )
+
+
+def check_release_preflight(rel: str, jobs: dict, report: Report) -> None:
+    """Checks that the preflight proves the identity of the release.
+
+    The preflight reads the type of the ref and the name of the ref, and it
+    compares the input of the manual dispatch with the name of the ref. The
+    preflight does not repeat the rules of the version, because the version
+    check of the repository owns them.
+    """
+    preflight = _mapping(jobs.get(PREFLIGHT_JOB))
+    if not preflight:
+        report.error(f"{rel}: the release workflow needs a {PREFLIGHT_JOB} job")
+        return
+
+    environment: dict[str, object] = {}
+    scripts: list[str] = []
+    for step in _steps(preflight):
+        environment.update(_mapping(step.get("env")))
+        scripts.append(_scalar(step.get("run")))
+
+    ref_type = _variable_for(environment, TRIGGER_REF_TYPE)
+    ref_name = _variable_for(environment, TRIGGER_REF_NAME)
+    dispatch = _variable_for(environment, DISPATCH_INPUT)
+    script = "\n".join(scripts)
+
+    if ref_type is None:
+        report.error(f"{rel}: the preflight must read {TRIGGER_REF_TYPE}")
+    if ref_name is None:
+        report.error(f"{rel}: the preflight must read {TRIGGER_REF_NAME}")
+    if dispatch is None:
+        report.error(f"{rel}: the preflight must read the manual input")
+    if ref_type is not None and not _compares(script, ref_type, "tag"):
+        report.error(f"{rel}: the preflight must reject a ref that is not a tag")
+    if ref_name is not None and dispatch is not None:
+        if not _compares(script, dispatch, ref_name):
+            report.error(
+                f"{rel}: the preflight must compare the manual input with the ref"
+            )
+
+
+def check_release_scripts(rel: str, jobs: dict, report: Report) -> None:
+    """Checks that no script of the release workflow holds a context expression.
+
+    A context expression in a script becomes a part of the command line before
+    the shell reads the script. The scripts of the release workflow read the
+    context through the environment of the step instead.
+    """
+    for name, job in jobs.items():
+        for step in _steps(job):
+            if "${{" in _scalar(step.get("run")):
+                report.error(
+                    f"{rel}: the script of the job {name} holds a context expression"
+                )
+
+
+def check_release_checkout(rel: str, jobs: dict, report: Report) -> None:
+    """Checks that every checkout of the release workflow reads the ref.
+
+    The checkout of a job reads the ref that triggered the lane, so that
+    every artifact comes from the ref that the preflight proved.
+    """
+    for name, job in jobs.items():
+        for step in _steps(job):
+            if not _scalar(step.get("uses")).startswith("actions/checkout@"):
+                continue
+            ref = _scalar(_mapping(step.get("with")).get("ref"))
+            if TRIGGER_REF not in ref:
+                report.error(
+                    f"{rel}: the checkout of the job {name} must use {TRIGGER_REF}"
+                )
+            if DISPATCH_INPUT in ref:
+                report.error(
+                    f"{rel}: the checkout of the job {name} must not use the manual input"
+                )
+
+
+def check_release_graph(rel: str, jobs: dict, report: Report) -> None:
+    """Checks that the jobs of the release workflow wait for the gates.
+
+    Every job except the preflight waits for the preflight, and every job
+    that publishes waits for every gate. A job that publishes without the
+    gates would publish a release that was never verified.
+    """
+    if PREFLIGHT_JOB not in jobs:
+        return
+
+    publishing = {
+        name
+        for name, job in jobs.items()
+        if _scalar(job.get("environment")) == RELEASE_ENVIRONMENT
+    }
+    if not publishing:
+        report.error(
+            f"{rel}: no job publishes through the environment {RELEASE_ENVIRONMENT}"
+        )
+
+    gates = set(jobs) - publishing - {PREFLIGHT_JOB}
+
+    for name in sorted(jobs):
+        if name == PREFLIGHT_JOB:
+            continue
+        if PREFLIGHT_JOB not in _needed_jobs(jobs, name):
+            report.error(f"{rel}: the job {name} must wait for the {PREFLIGHT_JOB}")
+
+    for name in sorted(publishing):
+        needed = _needed_jobs(jobs, name)
+        for gate in sorted(gates):
+            if gate not in needed:
+                report.error(f"{rel}: the job {name} must wait for the gate {gate}")
+
+
+def check_release_documentation(rel: str, jobs: dict, report: Report) -> None:
+    """Checks that the release lane runs the documentation gate.
+
+    The documentation gate is a precondition of the release, and it runs on
+    the tagged commit.
+    """
+    for job in jobs.values():
+        for step in _steps(job):
+            if DOCUMENTATION_GATE_TARGET in _scalar(step.get("run")):
+                return
+    report.error(f"{rel}: the release lane must run {DOCUMENTATION_GATE_TARGET}")
+
+
+def check_release_workflow(rel: str, document: dict, report: Report) -> None:
+    """Checks the security contract of the release workflow.
+
+    The contract has seven parts:
+
+    - The identity of the release is the ref that triggered the lane, and the
+      manual input names neither the checkout nor the identity nor the lock.
+    - A preflight job proves that the ref is a tag and that the manual input
+      names the same ref.
+    - Every job waits for the preflight, and every publishing job waits for
+      every gate.
+    - Every script reads the context through the environment, and no context
+      expression is written into a script.
+    - Every checkout reads the ref that triggered the lane.
+    - The lane runs the documentation gate.
+    """
+    jobs = _mapping(document.get("jobs"))
+    environment = _mapping(document.get("env"))
+
+    tag = _scalar(environment.get(RELEASE_TAG_VARIABLE))
+    if TRIGGER_REF_NAME not in tag:
+        report.error(f"{rel}: the release identity must come from {TRIGGER_REF_NAME}")
+    if DISPATCH_INPUT in tag:
+        report.error(
+            f"{rel}: the release identity must not come from the manual input"
+        )
+
+    group = _scalar(_mapping(document.get("concurrency")).get("group"))
+    if TRIGGER_REF not in group:
+        report.error(f"{rel}: the concurrency group must use {TRIGGER_REF}")
+    if DISPATCH_INPUT in group:
+        report.error(
+            f"{rel}: the concurrency group must not use the manual input"
+        )
+
+    check_release_input(rel, document, report)
+    check_release_preflight(rel, jobs, report)
+    check_release_scripts(rel, jobs, report)
+    check_release_checkout(rel, jobs, report)
+    check_release_graph(rel, jobs, report)
+    check_release_documentation(rel, jobs, report)
+
+
 def check_workflows(root: Path, files: list[Path], report: Report) -> int:
     """Checks the workflow files of the repository."""
     for path in files:
@@ -601,6 +1042,10 @@ def check_workflows(root: Path, files: list[Path], report: Report) -> int:
 
         if is_pull_request_workflow(lines) and "secrets." in text:
             report.error(f"{rel}: a pull request workflow reads a secret")
+
+        document = parse_workflow(text)
+        if is_release_workflow(rel, document):
+            check_release_workflow(rel, document, report)
 
     return len(files)
 

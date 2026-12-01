@@ -17,6 +17,12 @@
 # The job that publishes to PyPI uses the trusted publishing of the registry
 # with an identity token of the workflow, and the job that publishes to npm
 # uses the token of the environment and the provenance of the registry.
+#
+# The identity of the release is the ref that triggered the lane, and the
+# manual input never names the checkout, the identity, or the lock. The
+# preflight job proves that the ref is a tag and that the manual input names
+# the same tag, and every other job waits for it, so a lane that runs on a
+# branch or with a mismatched input verifies nothing and publishes nothing.
 
 name: Release
 
@@ -35,16 +41,56 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.inputs.version || github.ref_name }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
-  RELEASE_TAG: ${{ github.event.inputs.version || github.ref_name }}
+  RELEASE_TAG: ${{ github.ref_name }}
 
 jobs:
+  # The preflight job reads the context of the run and proves that the lane
+  # may continue. It checks the type of the ref and the identity of the
+  # manual dispatch, and it reads no source and no secret.
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the release identity
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "the release must run on a tag, got the ref type '$REF_TYPE'" >&2
+            exit 1
+          fi
+          case "$EVENT_NAME" in
+            push | workflow_dispatch) ;;
+            *)
+              echo "the release must not run on the event '$EVENT_NAME'" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -z "$INPUT_VERSION" ]; then
+              echo "the manual dispatch needs the version input" >&2
+              exit 1
+            fi
+            if [ "$INPUT_VERSION" != "$REF_NAME" ]; then
+              echo "the version input does not name the ref '$REF_NAME'" >&2
+              exit 1
+            fi
+          fi
+          echo "the release identity is '$REF_NAME'"
+
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    needs:
+      - preflight
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +101,7 @@ jobs:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.version || github.ref }}
+          ref: ${{ github.ref }}
       - name: Set up Bazelisk
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
@@ -66,8 +112,16 @@ jobs:
             - MODULE.bazel.lock
             - .bazelversion
           cache-save: true
+      # The tag comes from the environment of the workflow, and the shell of
+      # the runner reads it. The two steps carry the syntax of their shell,
+      # because the shell of a runner on Windows is PowerShell and the shell
+      # of a runner on Linux is Bash.
       - name: Check the version consistency
-        run: bazel run //scripts:check_version -- --version "${{ env.RELEASE_TAG }}"
+        if: runner.os == 'Windows'
+        run: bazel run //scripts:check_version -- --version "$env:RELEASE_TAG"
+      - name: Check the version consistency
+        if: runner.os != 'Windows'
+        run: bazel run //scripts:check_version -- --version "$RELEASE_TAG"
       # The check reads the source tree of the checkout. On the tagged release
       # commit the published bundle is committed, so the check verifies that
       # the commit is a release commit.
@@ -81,11 +135,13 @@ jobs:
   schema:
     name: Published schema bundle
     runs-on: ubuntu-latest
+    needs:
+      - preflight
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.version || github.ref }}
+          ref: ${{ github.ref }}
       - name: Set up Bazelisk
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
@@ -101,7 +157,7 @@ jobs:
       - name: Check the published bundle against the build
         run: |
           bazel-bin/tools/publish/publish_schemas check \
-            --version "${{ env.RELEASE_TAG }}" \
+            --version "$RELEASE_TAG" \
             --input "$GITHUB_WORKSPACE/bazel-bin/specs/schemas" \
             --manifest "$GITHUB_WORKSPACE/bazel-bin/specs/schemas/schema_manifest.txt" \
             --published "$GITHUB_WORKSPACE/specs/schemas"
@@ -114,20 +170,47 @@ jobs:
       - name: Check that every published schema resolves at its versioned raw URL
         run: |
           bazel-bin/tools/publish/publish_schemas verify \
-            --version "${{ env.RELEASE_TAG }}" \
+            --version "$RELEASE_TAG" \
             --manifest "$GITHUB_WORKSPACE/bazel-bin/specs/schemas/schema_manifest.txt" \
             --published "$GITHUB_WORKSPACE/specs/schemas"
+
+  # The documentation gate is a precondition of the release, and it runs on
+  # the tagged commit, so that a release never carries a document that the
+  # gate rejects.
+  docs:
+    name: Documentation gate
+    runs-on: ubuntu-latest
+    needs:
+      - preflight
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Set up Bazelisk
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: "true"
+          repository-cache: |
+            - MODULE.bazel
+            - MODULE.bazel.lock
+            - .bazelversion
+          cache-save: true
+      - name: Run the documentation checks
+        run: bazel test //scripts:docs_checks
 
   install:
     name: Install test
     runs-on: ubuntu-latest
     needs:
       - verify
+      - preflight
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.version || github.ref }}
+          ref: ${{ github.ref }}
       - name: Set up Bazelisk
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
@@ -149,11 +232,12 @@ jobs:
     needs:
       - verify
       - schema
+      - docs
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.version || github.ref }}
+          ref: ${{ github.ref }}
       - name: Set up Bazelisk
         uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
         with:
@@ -281,6 +365,9 @@ jobs:
     needs:
       - publish-pypi
       - publish-npm
+    # The GitHub Release is a publication, so it waits for the same approval
+    # as the two registries.
+    environment: release
     permissions:
       contents: write
     steps:

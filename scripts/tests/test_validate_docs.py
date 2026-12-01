@@ -9,6 +9,7 @@ from validate_docs import (
     check_markdown_lint,
     check_mermaid,
     check_schema_references,
+    check_workflows,
 )
 
 
@@ -494,6 +495,411 @@ class SchemaReferenceTests(GateTestCase):
 
         self.assertTrue(
             any("is not a release tag" in error for error in report.errors),
+            report.errors,
+        )
+
+
+class ReleaseWorkflowTests(GateTestCase):
+    """Checks the security contract of the release workflow."""
+
+    # A release workflow that keeps the whole contract. The tests change one
+    # part of it at a time, so that every rule has a case that breaks it.
+    VALID = """name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to verify, for example v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.ref_name }}
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the release identity
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "the release must run on a tag" >&2
+            exit 1
+          fi
+          if [ "$INPUT_VERSION" != "$REF_NAME" ]; then
+            echo "the version input does not name the ref" >&2
+            exit 1
+          fi
+
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    needs:
+      - preflight
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Run the documentation checks
+        run: bazel test //scripts:docs_checks
+
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    needs:
+      - verify
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Write the configuration of the registry
+        run: |
+          printf '%s\\n' 'registry=https://registry.npmjs.org/' > "$HOME/.npmrc"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+"""
+
+    # A pull request workflow that the repository accepted before the release
+    # contract existed.
+    PULL_REQUEST = """name: PR validation
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build every target
+        run: bazel build //...
+"""
+
+    def report_for(self, path: Path) -> Report:
+        report = Report()
+        check_workflows(self.root, [path], report)
+        return report
+
+    def release_report(self, text: str) -> Report:
+        path = self.write(".github/workflows/release.yml", text)
+        return self.report_for(path)
+
+    def test_a_release_workflow_that_keeps_the_contract_reports_no_error(self) -> None:
+        report = self.release_report(self.VALID)
+
+        self.assertEqual(report.errors, [])
+
+    def test_a_release_workflow_that_accepts_a_branch_is_reported(self) -> None:
+        text = self.VALID.replace(
+            '          if [ "$REF_TYPE" != "tag" ]; then\n'
+            '            echo "the release must run on a tag" >&2\n'
+            '            exit 1\n'
+            '          fi\n',
+            "",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "must reject a ref that is not a tag" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_that_ignores_the_dispatch_input_is_reported(self) -> None:
+        text = self.VALID.replace(
+            '          if [ "$INPUT_VERSION" != "$REF_NAME" ]; then\n'
+            '            echo "the version input does not name the ref" >&2\n'
+            '            exit 1\n'
+            '          fi\n',
+            "",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "must compare the manual input with the ref" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_that_checks_out_the_dispatch_input_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "          ref: ${{ github.ref }}\n",
+            "          ref: ${{ inputs.version }}\n",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the checkout of the job verify must use github.ref" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+        self.assertTrue(
+            any(
+                "the manual input must not reach" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_with_a_context_expression_in_a_script_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "      - name: Run the documentation checks\n"
+            "        run: bazel test //scripts:docs_checks\n",
+            '      - name: Check the version\n'
+            '        run: bazel run //scripts:check_version -- --version "${{ env.RELEASE_TAG }}"\n'
+            "      - name: Run the documentation checks\n"
+            "        run: bazel test //scripts:docs_checks\n",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the script of the job verify holds a context expression" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_without_a_preflight_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "  preflight:\n"
+            "    name: Preflight\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - name: Validate the release identity\n"
+            "        env:\n"
+            "          EVENT_NAME: ${{ github.event_name }}\n"
+            "          REF_TYPE: ${{ github.ref_type }}\n"
+            "          REF_NAME: ${{ github.ref_name }}\n"
+            "          INPUT_VERSION: ${{ inputs.version }}\n"
+            "        run: |\n"
+            '          if [ "$REF_TYPE" != "tag" ]; then\n'
+            '            echo "the release must run on a tag" >&2\n'
+            "            exit 1\n"
+            "          fi\n"
+            '          if [ "$INPUT_VERSION" != "$REF_NAME" ]; then\n'
+            '            echo "the version input does not name the ref" >&2\n'
+            "            exit 1\n"
+            "          fi\n\n",
+            "",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any("needs a preflight job" in error for error in report.errors),
+            report.errors,
+        )
+
+    def test_a_release_workflow_without_the_preflight_dependency_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "    needs:\n      - preflight\n    steps:\n"
+            "      - name: Check out the tagged commit\n",
+            "    steps:\n"
+            "      - name: Check out the tagged commit\n",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the job verify must wait for the preflight" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_that_publishes_without_a_gate_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "    needs:\n      - verify\n    environment: release\n",
+            "    environment: release\n",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the job publish must wait for the gate verify" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_that_publishes_without_the_environment_is_reported(self) -> None:
+        text = self.VALID.replace("    environment: release\n", "")
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "no job publishes through the environment release" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_without_the_documentation_gate_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "      - name: Run the documentation checks\n"
+            "        run: bazel test //scripts:docs_checks\n",
+            "",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the release lane must run //scripts:docs_checks" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_that_names_the_version_with_the_input_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "  RELEASE_TAG: ${{ github.ref_name }}\n",
+            "  RELEASE_TAG: ${{ inputs.version }}\n",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the release identity must come from github.ref_name" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+        self.assertTrue(
+            any(
+                "the release identity must not come from the manual input" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_release_workflow_without_a_concurrency_lock_is_reported(self) -> None:
+        text = self.VALID.replace(
+            "  group: release-${{ github.ref }}\n",
+            "  group: release-${{ inputs.version }}\n",
+        )
+
+        report = self.release_report(text)
+
+        self.assertTrue(
+            any(
+                "the concurrency group must not use the manual input" in error
+                for error in report.errors
+            ),
+            report.errors,
+        )
+
+    def test_a_pull_request_workflow_reports_no_error(self) -> None:
+        path = self.write(".github/workflows/pr.yml", self.PULL_REQUEST)
+
+        report = self.report_for(path)
+
+        self.assertEqual(report.errors, [])
+
+    def test_a_release_workflow_that_reads_the_npm_token_reports_no_error(self) -> None:
+        report = self.release_report(self.VALID)
+
+        self.assertIn("${{ secrets.NPM_TOKEN }}", self.VALID)
+        self.assertEqual(
+            [error for error in report.errors if "secret" in error],
+            [],
+        )
+
+    def test_a_pull_request_workflow_that_reads_a_secret_is_reported(self) -> None:
+        text = self.PULL_REQUEST.replace(
+            "      - name: Build every target\n"
+            "        run: bazel build //...\n",
+            "      - name: Build every target\n"
+            "        run: bazel build //...\n"
+            "        env:\n"
+            "          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n",
+        )
+        path = self.write(".github/workflows/pr.yml", text)
+
+        report = self.report_for(path)
+
+        self.assertTrue(
+            any("reads a secret" in error for error in report.errors),
+            report.errors,
+        )
+
+    def test_a_pull_request_workflow_with_write_access_is_reported(self) -> None:
+        text = self.PULL_REQUEST.replace(
+            "permissions:\n  contents: read\n",
+            "permissions:\n  contents: write\n",
+        )
+        path = self.write(".github/workflows/pr.yml", text)
+
+        report = self.report_for(path)
+
+        self.assertTrue(
+            any("grants write access" in error for error in report.errors),
+            report.errors,
+        )
+
+    def test_a_workflow_with_an_unpinned_action_is_reported(self) -> None:
+        text = self.PULL_REQUEST.replace(
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+            "actions/checkout@v7.0.1",
+        )
+        path = self.write(".github/workflows/pr.yml", text)
+
+        report = self.report_for(path)
+
+        self.assertTrue(
+            any("not pinned to a commit SHA" in error for error in report.errors),
             report.errors,
         )
 
