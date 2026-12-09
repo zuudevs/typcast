@@ -6,7 +6,7 @@ module(
 # Python build rules and a hermetic Python 3.14 toolchain.
 bazel_dep(
     name = "rules_python",
-    version = "2.5.1",
+    version = "2.5.2",
 )
 
 # Require explicit __init__.py files instead of generating them implicitly.
